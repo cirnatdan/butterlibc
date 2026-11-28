@@ -6,7 +6,7 @@ nothrow:
 @nogc:
 
 import config : c_long;
-import stdarg;
+import butterlibc.stdarg;
 // import posix.sys.types : ssize_t; // Temporarily disabled due to platform support issues
 
 version (CoreDdoc)

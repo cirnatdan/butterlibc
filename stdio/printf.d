@@ -29,7 +29,7 @@
 //        malloc for printf (and may not be thread safe).//
 ///////////////////////////////////////////////////////////////////////////////
 
-import stdarg;
+import butterlibc.stdarg;
 import stdint;
 
 extern (C):

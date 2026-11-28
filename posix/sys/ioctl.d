@@ -15,7 +15,7 @@
 module posix.sys.ioctl;
 
 import config;
-import stdarg; // for va_list in the variadic ioctl
+import butterlibc.stdarg; // for va_list in the variadic ioctl
 
 //public import posix.sys.ttycom; seems to be used for Darwin and FreeBSD - skip for now
 
@@ -431,7 +431,6 @@ else version (Linux_Musl)
     // ioctl implementation following musl libc pattern with varargs
     int ioctl(int __fd, c_ulong __request, ...)
     {
-        import stdarg;
         import sys.linux.syscalls;
         
         void* arg;

@@ -45,6 +45,7 @@ default: crt0.o
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS)
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) string/*.d -op -debug $(DMD_FLAGS)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) butterlibc/stdarg.d -op -debug $(DMD_FLAGS)
 
 crt0.o: crt/$(OS)/$(ARCH)/crt0.s
 	${AS} -o crt0.o crt/$(OS)/$(ARCH)/crt0.s
@@ -59,11 +60,12 @@ libbutterc.so: default crt0.o
 	    stdlib/*.o \
 	    string/*.o \
 	    sys/linux/*.o \
+	    butterlibc/stdarg.o \
 	    -shared
 
 test: default crt0.o
 	$(DMD) -betterC -c -version=$(VERSION) tests/tests.d -op -debug $(DMD_FLAGS)
-	$(LD) -o tests.exe -static crt0.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o object.o posix/sys/writev.o tests/*.o #-macosx_version_min 10.7.0
+	$(LD) -o tests.exe -static crt0.o butterlibc/stdarg.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o object.o posix/sys/writev.o tests/*.o #-macosx_version_min 10.7.0
 	./tests.exe
 
 .PHONY: all test clean install uninstall
