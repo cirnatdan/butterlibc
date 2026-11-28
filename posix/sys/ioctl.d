@@ -15,6 +15,7 @@
 module posix.sys.ioctl;
 
 import config;
+import stdarg; // for va_list in the variadic ioctl
 
 //public import posix.sys.ttycom; seems to be used for Darwin and FreeBSD - skip for now
 
@@ -415,6 +416,9 @@ else version (CRuntime_Bionic)
 else version (Linux_Musl)
 {
     import posix.termios;
+
+    enum TIOCGWINSZ = 0x5413;
+    enum TIOCSWINSZ = 0x5414;
 
     struct winsize
     {
