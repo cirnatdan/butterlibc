@@ -9,8 +9,11 @@
  *   2. copy the TLS template into a static buffer,
  *   3. point %fs just above the buffer (arch_prctl ARCH_SET_FS).
  *
- * Not supported yet (fine for local-exec): DTV/__tls_get_addr (dynamic
- * TLS models), PIE load base (link tests with -no-pie), threads.
+ * __tls_get_addr (musl ABI: dtv[module] + offset) exists because D-level
+ * thread-locals in the shared library (e.g. errno) reference it.
+ *
+ * Not supported yet: PIE load base (link tests with -no-pie), modules
+ * beyond the executable, threads.
  */
 
 module tls;
@@ -40,8 +43,43 @@ struct elf64_phdr
     ulong p_align;
 }
 
-/// Static storage for the initial thread's TLS block.
+/// Minimal TCB (musl struct pthread prefix): self at 0, dtv at 8.
+struct tcb
+{
+    void*  self;
+    void** dtv;
+}
+
+/// tls_index as passed to __tls_get_addr (musl's size_t[2]).
+struct tls_index
+{
+    size_t ti_module;
+    size_t ti_offset;
+}
+
+/// Static storage for the initial thread's TLS block, TCB above it.
 private align(16) __gshared ubyte[4096] tls_area;
+
+/// DTV: [0] = generation, [1] = module 1 (the executable) TLS block.
+private __gshared void*[16] dtv_storage;
+
+private void* thread_pointer() nothrow @nogc
+{
+    version (X86_64)
+    {
+        void* tp;
+        asm nothrow @nogc
+        {
+            mov RAX, FS:0;
+            mov tp, RAX;
+        }
+        return tp;
+    }
+    else
+    {
+        return null;
+    }
+}
 
 private long raw_syscall3(long n, long a, long b) nothrow @nogc
 {
@@ -64,70 +102,90 @@ private long raw_syscall3(long n, long a, long b) nothrow @nogc
     }
 }
 
+/// Fill the TCB at tp and install it as %fs.
+private void install_tp(size_t tp, size_t block_base) nothrow @nogc
+{
+    dtv_storage[0] = cast(void*)1;      // generation
+    dtv_storage[1] = cast(void*)block_base;
+    auto tcbp = cast(tcb*)tp;
+    tcbp.self = tcbp;
+    tcbp.dtv = cast(void**)dtv_storage.ptr;
+    raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
+}
+
 /// Called from _start with the initial stack pointer (argc at sp[0]).
 void __init_tls(const ulong* sp) nothrow @nogc
 {
-    // %fs must be valid even for programs without TLS, so always install it.
-    size_t tp = cast(size_t)tls_area.ptr;
-
-    if (sp is null)
-    {
-        raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
-        return;
-    }
+    size_t base = cast(size_t)tls_area.ptr;
 
     // Walk the initial stack: argc, argv..., NULL, envp..., NULL, auxv...
-    const(ulong)* p = sp + 1 + sp[0] + 1;
-    while (*p != 0)
-        p++;
-    p++; // p now at auxv
+    const(ulong)* p = sp !is null ? sp + 1 + sp[0] + 1 : null;
+    if (p !is null)
+    {
+        while (*p != 0)
+            p++;
+        p++; // p now at auxv
+    }
 
     ulong phdr = 0, phnum = 0;
-    for (; p[0] != 0; p += 2)
+    if (p !is null)
     {
-        if (p[0] == AT_PHDR)
-            phdr = p[1];
-        else if (p[0] == AT_PHNUM)
-            phnum = p[1];
-    }
-    if (phdr == 0 || phnum == 0)
-    {
-        raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
-        return;
+        for (; p[0] != 0; p += 2)
+        {
+            if (p[0] == AT_PHDR)
+                phdr = p[1];
+            else if (p[0] == AT_PHNUM)
+                phnum = p[1];
+        }
     }
 
     // Find PT_TLS in the program headers.
-    auto ph = cast(const(elf64_phdr)*)phdr;
     const(elf64_phdr)* tls_ph = null;
-    foreach (i; 0 .. phnum)
+    if (phdr != 0 && phnum != 0)
     {
-        if (ph[i].p_type == PT_TLS)
+        auto ph = cast(const(elf64_phdr)*)phdr;
+        foreach (i; 0 .. phnum)
         {
-            tls_ph = &ph[i];
-            break;
+            if (ph[i].p_type == PT_TLS)
+            {
+                tls_ph = &ph[i];
+                break;
+            }
         }
     }
+
     if (tls_ph is null || tls_ph.p_align == 0 || tls_ph.p_align > 16)
     {
-        raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
+        install_tp(base, base); // no usable TLS template; %fs still valid
         return;
     }
 
     immutable memsz  = cast(size_t)tls_ph.p_memsz;
     immutable talign = cast(size_t)tls_ph.p_align;
     immutable s = (memsz + talign - 1) & ~(talign - 1); // aligned block size
-    if (tls_ph.p_filesz > memsz || s > tls_area.length)
+    if (tls_ph.p_filesz > memsz || s + tcb.sizeof > tls_area.length)
     {
-        raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
+        install_tp(base, base);
         return;
     }
 
-    // Copy the initialized TLS template; TCB/TP sits right above the block.
-    auto dst = cast(ubyte*)tp;
+    // Copy the initialized TLS template; TP sits right above the block.
+    auto dst = cast(ubyte*)base;
     auto src = cast(const(ubyte)*)tls_ph.p_vaddr; // non-PIE: vaddr is absolute
     foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
         dst[i] = src[i];
-    tp += s;
+    install_tp(base + s, base);
+}
 
-    raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
+/// musl ABI: returns dtv[ti_module] + ti_offset. Only module 1 is supported.
+void* __tls_get_addr(tls_index* ti) nothrow @nogc
+{
+    if (ti is null)
+        return null;
+    auto tcbp = cast(const(tcb)*)thread_pointer();
+    if (tcbp is null || tcbp.dtv is null)
+        return null;
+    if (ti.ti_module == 0 || ti.ti_module > cast(size_t)tcbp.dtv[0])
+        return null;
+    return cast(void*)(cast(size_t)tcbp.dtv[ti.ti_module] + ti.ti_offset);
 }
