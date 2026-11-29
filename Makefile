@@ -26,6 +26,18 @@ DMD_FLAGS = -mtriple=aarch64-linux-gnu
 DMD_FLAGS ?= -m64
 .endif
 
+# Cross-compile for musl regardless of the host C library: a glibc-targeting
+# LDC predefines CRuntime_Glibc, which would shadow the version (Linux_Musl)
+# blocks in the sources. Overriding the LLVM target triple drops that
+# predefined version, so the Makefile's -version=$(VERSION) decides alone.
+.if ${VERSION} == Linux_Musl
+.if ${ARCH} == X86_64
+DMD_FLAGS = -mtriple=x86_64-linux-musl
+.elif ${ARCH} == aarch64
+DMD_FLAGS = -mtriple=aarch64-linux-musl
+.endif
+.endif
+
 # Compiler-specific flags
 .if ${DMD} == "dmd"
 # DMD compiler - avoid standard library imports with -betterC and disable bounds checking
