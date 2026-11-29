@@ -26,6 +26,7 @@ enum : long
 {
     AT_PHDR        = 3,
     AT_PHNUM       = 5,
+    AT_BASE        = 7, // interpreter (dynamic loader) base, 0 if none
     PT_TLS         = 7,
     ARCH_SET_FS    = 0x1002,
     SYS_arch_prctl = 158, // x86_64
@@ -127,7 +128,7 @@ void __init_tls(const ulong* sp) nothrow @nogc
         p++; // p now at auxv
     }
 
-    ulong phdr = 0, phnum = 0;
+    ulong phdr = 0, phnum = 0, at_base = 0;
     if (p !is null)
     {
         for (; p[0] != 0; p += 2)
@@ -136,8 +137,16 @@ void __init_tls(const ulong* sp) nothrow @nogc
                 phdr = p[1];
             else if (p[0] == AT_PHNUM)
                 phnum = p[1];
+            else if (p[0] == AT_BASE)
+                at_base = p[1];
         }
     }
+
+    // A dynamic loader (e.g. musl ld.so) runs before _start and already
+    // installed a thread pointer whose DTV covers every loaded module,
+    // including libbutterc.so's own TLS. Do not clobber it.
+    if (at_base != 0)
+        return;
 
     // Find PT_TLS in the program headers.
     const(elf64_phdr)* tls_ph = null;
