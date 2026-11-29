@@ -30,7 +30,8 @@ DMD_FLAGS ?= -m64
 # LDC predefines CRuntime_Glibc, which would shadow the version (Linux_Musl)
 # blocks in the sources. Overriding the LLVM target triple drops that
 # predefined version, so the Makefile's -version=$(VERSION) decides alone.
-.if ${VERSION} == Linux_Musl
+# LDC only: DMD has no -mtriple switch, so DMD builds keep the host triple.
+.if ${VERSION} == Linux_Musl && ${DMD} != "dmd"
 .if ${ARCH} == X86_64
 DMD_FLAGS = -mtriple=x86_64-linux-musl
 .elif ${ARCH} == aarch64
