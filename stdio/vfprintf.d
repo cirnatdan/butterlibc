@@ -1,5 +1,5 @@
 import stdio;
-import butterlibc.stdarg;
+import stdarg;
 
 extern(C):
 

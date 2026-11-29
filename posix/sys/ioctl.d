@@ -15,7 +15,7 @@
 module posix.sys.ioctl;
 
 import config;
-import butterlibc.stdarg; // for va_list in the variadic ioctl
+import stdarg; // for va_list in the variadic ioctl
 
 //public import posix.sys.ttycom; seems to be used for Darwin and FreeBSD - skip for now
 

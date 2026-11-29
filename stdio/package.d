@@ -26,7 +26,7 @@ else version (WatchOS)
 private
 {
     import config;
-    import butterlibc.stdarg; // for va_list
+    import stdarg; // for va_list
     import stdint : intptr_t;
     import wchar_;
     import errno;

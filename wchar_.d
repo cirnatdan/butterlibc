@@ -13,7 +13,7 @@
  */
 
 private import config;
-private import butterlibc.stdarg; // for va_list
+private import stdarg; // for va_list
 private import stdio;  // for FILE, not exposed per spec
 public import stddef;  // for wchar_t
 public import time;    // for tm
