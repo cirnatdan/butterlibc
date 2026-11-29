@@ -19,29 +19,37 @@ CC ?= gcc
 LD ?= ld
 .endif
 
+# Cross-compile for the target OS/libc regardless of the host: a host-targeting
+# LDC predefines the host's versions (e.g. CRuntime_Glibc on glibc), which would
+# shadow the -version=$(VERSION) blocks in the sources. Overriding the LLVM
+# target triple drops those predefined versions, so -version=$(VERSION) alone
+# decides. One entry per (VERSION, ARCH). LDC only: DMD has no -mtriple switch.
+# Kept in a separate variable so a command-line DMD_FLAGS=... override does not
+# drop it. Compare the DMD basename so DMD=/usr/bin/dmd is detected.
+.if ${DMD:T} != "dmd"
+.if ${VERSION} == Linux_Musl
+.if ${ARCH} == X86_64
+TARGET_TRIPLE = -mtriple=x86_64-linux-musl
+.elif ${ARCH} == aarch64
+TARGET_TRIPLE = -mtriple=aarch64-linux-musl
+.endif
+.elif ${VERSION} == NetBSD
+.if ${ARCH} == X86_64
+TARGET_TRIPLE = -mtriple=x86_64--netbsd
+.elif ${ARCH} == aarch64
+TARGET_TRIPLE = -mtriple=aarch64--netbsd
+.endif
+.endif
+.endif
+
 # Set DMD flags based on architecture
 .if ${ARCH} == aarch64
 DMD_FLAGS = -mtriple=aarch64-linux-gnu
 .elif ${ARCH} == X86_64
-.if ${VERSION} == Linux_Musl && ${DMD:T} != "dmd"
-DMD_FLAGS ?= # musl triple goes in MUSL_TRIPLE below; -m64 conflicts with -mtriple
+.if ${TARGET_TRIPLE:U}
+DMD_FLAGS ?= # a target triple conflicts with -m64
 .else
 DMD_FLAGS ?= -m64
-.endif
-.endif
-
-# Cross-compile for musl regardless of the host C library: a glibc-targeting
-# LDC predefines CRuntime_Glibc, which would shadow the version (Linux_Musl)
-# blocks in the sources. Overriding the LLVM target triple drops that
-# predefined version, so the Makefile's -version=$(VERSION) decides alone.
-# LDC only: DMD has no -mtriple switch, so DMD builds keep the host triple.
-# Kept in a separate variable so a command-line DMD_FLAGS=... override does
-# not drop the triple. Compare the basename so DMD=/usr/bin/dmd is detected.
-.if ${VERSION} == Linux_Musl && ${DMD:T} != "dmd"
-.if ${ARCH} == X86_64
-MUSL_TRIPLE = -mtriple=x86_64-linux-musl
-.elif ${ARCH} == aarch64
-MUSL_TRIPLE = -mtriple=aarch64-linux-musl
 .endif
 .endif
 
@@ -55,15 +63,15 @@ DMD_FLAGS += -noboundscheck
 .endif
 
 default: crt0.o
-	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) *.d -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) exit/*.d -unittest -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/*.d -unittest -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/sys/*.d -unittest -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/abs.d -unittest -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/rand.d -unittest -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) string/*.d -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) *.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) exit/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/sys/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/abs.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/rand.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) string/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 
 crt0.o: crt/$(OS)/$(ARCH)/crt0.s
 	${AS} -o crt0.o crt/$(OS)/$(ARCH)/crt0.s
@@ -81,7 +89,7 @@ libbutterc.so: default crt0.o
 	    -shared
 
 test: default crt0.o
-	$(DMD) -betterC -c -version=$(VERSION) tests/tests.d -op -debug $(DMD_FLAGS) $(MUSL_TRIPLE)
+	$(DMD) -betterC -c -version=$(VERSION) tests/tests.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(LD) -o tests.exe -static crt0.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o object.o posix/sys/writev.o tests/*.o #-macosx_version_min 10.7.0
 	./tests.exe
 
