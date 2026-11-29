@@ -15,6 +15,7 @@
 module posix.sys.ioctl;
 
 import config;
+import stdarg; // for va_list in the variadic ioctl
 
 //public import posix.sys.ttycom; seems to be used for Darwin and FreeBSD - skip for now
 
@@ -416,6 +417,9 @@ else version (Linux_Musl)
 {
     import posix.termios;
 
+    enum TIOCGWINSZ = 0x5413;
+    enum TIOCSWINSZ = 0x5414;
+
     struct winsize
     {
         ushort ws_row;
@@ -427,7 +431,6 @@ else version (Linux_Musl)
     // ioctl implementation following musl libc pattern with varargs
     int ioctl(int __fd, c_ulong __request, ...)
     {
-        import stdarg;
         import sys.linux.syscalls;
         
         void* arg;
