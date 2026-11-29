@@ -33,12 +33,6 @@ TARGET_TRIPLE = -mtriple=x86_64-linux-musl
 .elif ${ARCH} == aarch64
 TARGET_TRIPLE = -mtriple=aarch64-linux-musl
 .endif
-.elif ${VERSION} == NetBSD
-.if ${ARCH} == X86_64
-TARGET_TRIPLE = -mtriple=x86_64--netbsd
-.elif ${ARCH} == aarch64
-TARGET_TRIPLE = -mtriple=aarch64--netbsd
-.endif
 .endif
 .endif
 
