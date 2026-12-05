@@ -142,9 +142,12 @@ void __init_tls(const ulong* sp) nothrow @nogc
         }
     }
 
-    // A dynamic loader (e.g. musl ld.so) runs before _start and already
-    // installed a thread pointer whose DTV covers every loaded module,
-    // including libbutterc.so's own TLS. Do not clobber it.
+    // A dynamic loader (e.g. musl ld.so as PT_INTERPRET) runs before _start
+    // and already installed a thread pointer whose DTV covers every loaded
+    // module, including libbutterc.so's own TLS. Do not clobber it.
+    // Detect via AT_BASE (interpreter base, 0 for static binaries).
+    // Note: direct loader invocation (/lib/ld-musl-x86_64.so.1 ./prog)
+    // leaves AT_BASE=0; that case is not supported yet.
     if (at_base != 0)
         return;
 
