@@ -13,6 +13,7 @@ _start:
   mov x0, x20              // argc  (1st arg)
   mov x1, x21              // argv  (2nd arg)
   mov x2, x22              // envp  (3rd arg)
-  bl main                  // main(argc, argv, envp); return value in x0
+  bl main                  // main(argc, argv, envp)
+  mov x0, xzr              // main is void here; exit 0
   mov x8, #93              // SYS_exit
-  svc #0                   // exit(main's return value)
+  svc #0
