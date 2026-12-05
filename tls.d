@@ -59,7 +59,7 @@ struct tls_index
 }
 
 /// Static storage for the initial thread's TLS block, TCB above it.
-private align(16) __gshared ubyte[4096] tls_area;
+private align(16) __gshared ubyte[65536] tls_area; // .bss, so this costs no file size
 
 /// DTV: [0] = generation, [1] = module 1 (the executable) TLS block.
 private __gshared void*[16] dtv_storage;
