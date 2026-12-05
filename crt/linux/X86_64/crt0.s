@@ -9,6 +9,8 @@ _start:
   lea 8(%rsp,%r12,8), %r14  # envp
   xor %rbp, %rbp
   and $-16, %rsp
+  mov %rbx, %rdi
+  call __init_tls           # install %fs (TLS) before main
   mov %r12, %rdi
   mov %r13, %rsi
   mov %r14, %rdx
