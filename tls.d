@@ -6,8 +6,9 @@
  * pointer; a variable at template offset o lives at TP - align_up(memsz,
  * align) + o, accessed as %fs:negative_offset (local-exec).
  * aarch64 musl: the TCB (musl's struct pthread) ends at the thread pointer
- * with dtv at TP-8; the TLS block sits above TP, so a variable at template
- * offset o lives at TP + o, accessed as tpidr_el0:positive_offset.
+ * with dtv at TP-8; the TLS block sits above TP after a gap, so a variable
+ * at template offset o lives at TP + align_up(16, align) + o, accessed as
+ * tpidr_el0:positive_offset (local-exec).
  * Either way the runtime must:
  *   1. find the program's PT_TLS via the auxiliary vector,
  *   2. copy the TLS template into a static buffer,
@@ -214,26 +215,38 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
         }
     }
 
+    // Fallback TP when there is no usable TLS template. On aarch64 the TCB
+    // lives in the TCB_SIZE bytes below TP, so TP must be TCB_SIZE into
+    // tls_area to keep the TCB writes inside it.
+    version (AArch64)
+        immutable fb_tp = base + TCB_SIZE;
+    else
+        immutable fb_tp = base;
+
     if (tls_ph is null || tls_ph.p_align == 0 || tls_ph.p_align > 16)
     {
-        install_tp(base, base); // no usable TLS template; %fs still valid
+        install_tp(fb_tp, base); // no usable TLS template; thread pointer still valid
         return;
     }
 
     immutable memsz  = cast(size_t)tls_ph.p_memsz;
     immutable talign = cast(size_t)tls_ph.p_align;
     immutable s = (memsz + talign - 1) & ~(talign - 1); // aligned block size
-    if (tls_ph.p_filesz > memsz || s + TCB_SIZE + talign > tls_area.length)
+    version (AArch64)
+        immutable gap = (TCB_SIZE + talign - 1) & ~(talign - 1); // gap above TP
+    else
+        immutable gap = 0;
+    if (tls_ph.p_filesz > memsz || s + TCB_SIZE + gap > tls_area.length)
     {
-        install_tp(base, base);
+        install_tp(fb_tp, base);
         return;
     }
 
     // Copy the initialized TLS template, then place the TCB relative to it.
     // x86_64 musl: TLS block below TP -> block at base, TP = base + s,
     //              TCB at TP (above the block).
-    // aarch64 musl: TLS block above TP -> TP at the aligned block start,
-    //               TCB in the TCB_SIZE bytes just below TP.
+    // aarch64 musl: TCB in the TCB_SIZE bytes below TP -> TP = base + TCB_SIZE,
+    //               TLS block above TP after the alignment gap.
     version (X86_64)
     {
         auto dst = cast(ubyte*)base;
@@ -244,12 +257,12 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
     }
     else version (AArch64)
     {
-        immutable tp = (base + TCB_SIZE + talign - 1) & ~(talign - 1);
-        auto dst = cast(ubyte*)tp;
+        immutable tp = base + TCB_SIZE;
+        auto dst = cast(ubyte*)(tp + gap);
         auto src = cast(const(ubyte)*)tls_ph.p_vaddr;
         foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
             dst[i] = src[i];
-        install_tp(tp, tp);
+        install_tp(tp, tp + gap);
     }
 }
 
