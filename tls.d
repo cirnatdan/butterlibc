@@ -1,13 +1,17 @@
 /*
- * Minimal TLS support for butterlibc (x86_64 Linux, musl ABI, initial thread).
+ * Minimal TLS support for butterlibc (Linux x86_64 and aarch64, musl ABI,
+ * initial thread).
  *
- * musl places the static TLS block immediately below the thread pointer:
- * a variable at template offset o lives at TP - align_up(p_memsz, p_align) + o.
- * The compiler accesses it directly as %fs:negative_offset (local-exec),
- * so all the runtime must do is:
+ * x86_64 musl: the static TLS block sits immediately below the thread
+ * pointer; a variable at template offset o lives at TP - align_up(memsz,
+ * align) + o, accessed as %fs:negative_offset (local-exec).
+ * aarch64 musl: the TLS block sits above the TCB; the variable lives at
+ * TP + sizeof(tcb) + o, accessed as tpidr_el0:positive_offset.
+ * Either way the runtime must:
  *   1. find the program's PT_TLS via the auxiliary vector,
  *   2. copy the TLS template into a static buffer,
- *   3. point %fs just above the buffer (arch_prctl ARCH_SET_FS).
+ *   3. point the thread pointer at the TCB (arch_prctl ARCH_SET_FS on
+ *      x86_64, msr tpidr_el0 on aarch64).
  *
  * __tls_get_addr (musl ABI: dtv[module] + offset) exists because D-level
  * thread-locals in the shared library (e.g. errno) reference it.
@@ -76,6 +80,11 @@ private void* thread_pointer() nothrow @nogc
         }
         return tp;
     }
+    else version (AArch64)
+    {
+        import ldc.llvmasm;
+        return __asm!(void*)("mrs $0, tpidr_el0", "=r");
+    }
     else
     {
         return null;
@@ -103,7 +112,7 @@ private long raw_syscall3(long n, long a, long b) nothrow @nogc
     }
 }
 
-/// Fill the TCB at tp and install it as %fs.
+/// Fill the TCB at tp and install it as the thread pointer.
 private void install_tp(size_t tp, size_t block_base) nothrow @nogc
 {
     dtv_storage[0] = cast(void*)1;      // generation
@@ -111,7 +120,13 @@ private void install_tp(size_t tp, size_t block_base) nothrow @nogc
     auto tcbp = cast(tcb*)tp;
     tcbp.self = tcbp;
     tcbp.dtv = cast(void**)dtv_storage.ptr;
-    raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp);
+    version (X86_64)
+        raw_syscall3(SYS_arch_prctl, ARCH_SET_FS, cast(long)tp); // %fs = tp
+    else version (AArch64)
+    {
+        import ldc.llvmasm;
+        __asm!(void)("msr tpidr_el0, $0", "r", tp); // TP = tp, no syscall needed
+    }
 }
 
 /// Called from _start with the initial stack pointer (argc at sp[0]).
@@ -175,18 +190,32 @@ void __init_tls(const ulong* sp) nothrow @nogc
     immutable memsz  = cast(size_t)tls_ph.p_memsz;
     immutable talign = cast(size_t)tls_ph.p_align;
     immutable s = (memsz + talign - 1) & ~(talign - 1); // aligned block size
-    if (tls_ph.p_filesz > memsz || s + tcb.sizeof > tls_area.length)
+    if (tls_ph.p_filesz > memsz || s + tcb.sizeof + talign > tls_area.length)
     {
         install_tp(base, base);
         return;
     }
 
-    // Copy the initialized TLS template; TP sits right above the block.
-    auto dst = cast(ubyte*)base;
-    auto src = cast(const(ubyte)*)tls_ph.p_vaddr; // non-PIE: vaddr is absolute
-    foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
-        dst[i] = src[i];
-    install_tp(base + s, base);
+    // Copy the initialized TLS template, then place the TCB relative to it.
+    // x86_64 musl: TLS block below TP  -> block at base,      TP = base + s.
+    // aarch64 musl: TLS block above TP -> TCB at base, block at base + tcb.
+    version (X86_64)
+    {
+        auto dst = cast(ubyte*)base;
+        auto src = cast(const(ubyte)*)tls_ph.p_vaddr; // non-PIE: vaddr is absolute
+        foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
+            dst[i] = src[i];
+        install_tp(base + s, base);
+    }
+    else version (AArch64)
+    {
+        immutable block = (base + tcb.sizeof + talign - 1) & ~(talign - 1);
+        auto dst = cast(ubyte*)block;
+        auto src = cast(const(ubyte)*)tls_ph.p_vaddr;
+        foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
+            dst[i] = src[i];
+        install_tp(base, block);
+    }
 }
 
 /// musl ABI: returns dtv[ti_module] + ti_offset. Only module 1 is supported.
