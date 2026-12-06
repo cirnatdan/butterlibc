@@ -13,6 +13,7 @@ _start:
   bic x9, x9, #0xf         // align down to 16 bytes (sp cannot be a logical-immediate dest)
   mov sp, x9
   mov x0, x19
+  mov x1, x20               // argc passed explicitly
   bl __init_tls            // install TLS (tpidr_el0) before main
   mov x0, x20              // argc  (1st arg)
   mov x1, x21              // argv  (2nd arg)

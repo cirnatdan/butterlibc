@@ -10,6 +10,7 @@ _start:
   xor %rbp, %rbp
   and $-16, %rsp
   mov %rbx, %rdi
+  mov %r12, %rsi            # argc passed explicitly; [rbx] may be clobbered by this call
   call __init_tls           # install %fs (TLS) before main
   mov %r12, %rdi
   mov %r13, %rsi
