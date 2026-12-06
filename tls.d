@@ -18,8 +18,9 @@
  * __tls_get_addr (musl ABI: dtv[module] + offset) exists because D-level
  * thread-locals in the shared library (e.g. errno) reference it.
  *
- * Not supported yet: PIE load base (link tests with -no-pie), modules
- * beyond the executable, threads.
+ * Not supported yet: PIE load base (link tests with -no-pie), threads, and
+ * modules beyond the executable in the self-initialized path (with a loader,
+ * the loader's DTV covers every loaded module).
  */
 
 module tls;
@@ -161,6 +162,35 @@ private void install_tp(size_t tp, size_t block_base) nothrow @nogc
     }
 }
 
+/// Write msg to stderr and exit(127). Used when a present PT_TLS template
+/// cannot be installed: continuing would let local-exec accesses read
+/// outside tls_area.
+private void fatal(const(char)[] msg) nothrow @nogc
+{
+    auto p = msg.ptr;
+    auto len = msg.length;
+    version (X86_64)
+    {
+        asm nothrow @nogc
+        {
+            mov RAX, 1;          // SYS_write
+            mov RDI, 2;          // stderr
+            mov RSI, p;
+            mov RDX, len;
+            syscall;
+            mov RAX, 60;         // SYS_exit
+            mov RDI, 127;
+            syscall;
+        }
+    }
+    else version (AArch64)
+    {
+        import ldc.llvmasm;
+        __asm!(void)("mov x8, #64\n mov x0, #2\n mov x1, $0\n mov x2, $1\n svc #0\n"
+                     ~ "mov x8, #93\n mov x0, #127\n svc #0\n", "r,r", p, len);
+    }
+}
+
 /// Called from _start with the initial stack pointer and argc. argc is
 /// passed separately because the call itself may overwrite sp[0]: when
 /// the loader is invoked directly it may hand off a stack that is not
@@ -215,58 +245,62 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
         }
     }
 
-    // Fallback TP when there is no usable TLS template. On aarch64 the TCB
-    // lives in the TCB_SIZE bytes below TP, so TP must be TCB_SIZE into
-    // tls_area to keep the TCB writes inside it.
-    version (AArch64)
-        immutable fb_tp = base + TCB_SIZE;
-    else
-        immutable fb_tp = base;
-
-    if (tls_ph is null || tls_ph.p_align == 0 || tls_ph.p_align > 16)
+    // No PT_TLS: the program has no thread-locals, but install a valid TCB
+    // anyway so %fs:0/tpidr_el0 reads are safe. On aarch64 the TCB lives in
+    // the TCB_SIZE bytes below TP, so TP must be TCB_SIZE into tls_area to
+    // keep the TCB writes inside it.
+    if (tls_ph is null)
     {
-        install_tp(fb_tp, base); // no usable TLS template; thread pointer still valid
+        version (AArch64)
+            install_tp(base + TCB_SIZE, base);
+        else
+            install_tp(base, base);
         return;
     }
 
+    // A present but uninstallable template must not be ignored: local-exec
+    // accesses would then read outside tls_area. Stop startup instead.
     immutable memsz  = cast(size_t)tls_ph.p_memsz;
     immutable talign = cast(size_t)tls_ph.p_align;
+    if (talign == 0 || (talign & (talign - 1)) != 0 || talign > 4096
+        || tls_ph.p_filesz > memsz)
+        fatal("butterlibc: unusable PT_TLS template\n");
+
     immutable s = (memsz + talign - 1) & ~(talign - 1); // aligned block size
-    version (AArch64)
-        immutable gap = (TCB_SIZE + talign - 1) & ~(talign - 1); // gap above TP
-    else
-        immutable gap = 0;
-    if (tls_ph.p_filesz > memsz || s + TCB_SIZE + gap > tls_area.length)
-    {
-        install_tp(fb_tp, base);
-        return;
-    }
 
     // Copy the initialized TLS template, then place the TCB relative to it.
-    // x86_64 musl: TLS block below TP -> block at base, TP = base + s,
-    //              TCB at TP (above the block).
-    // aarch64 musl: TCB in the TCB_SIZE bytes below TP -> TP = base + TCB_SIZE,
-    //               TLS block above TP after the alignment gap.
+    // x86_64 musl: TLS block below TP -> block at a talign-aligned address,
+    //              TP = block + s, TCB at TP (above the block).
+    // aarch64 musl: TCB in the TCB_SIZE bytes below TP (the ABI gap above TP
+    //               is exactly TCB_SIZE), TLS block at TP + TCB_SIZE, aligned.
     version (X86_64)
     {
-        auto dst = cast(ubyte*)base;
+        immutable block = (base + talign - 1) & ~(talign - 1);
+        if (block - base + s + TCB_SIZE > tls_area.length)
+            fatal("butterlibc: PT_TLS template too large for tls_area\n");
+        auto dst = cast(ubyte*)block;
         auto src = cast(const(ubyte)*)tls_ph.p_vaddr; // non-PIE: vaddr is absolute
         foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
             dst[i] = src[i];
-        install_tp(base + s, base);
+        install_tp(block + s, block);
     }
     else version (AArch64)
     {
-        immutable tp = base + TCB_SIZE;
-        auto dst = cast(ubyte*)(tp + gap);
+        immutable block = (base + 2 * TCB_SIZE + talign - 1) & ~(talign - 1);
+        if (block - base + s > tls_area.length)
+            fatal("butterlibc: PT_TLS template too large for tls_area\n");
+        immutable tp = block - TCB_SIZE;
+        auto dst = cast(ubyte*)block;
         auto src = cast(const(ubyte)*)tls_ph.p_vaddr;
         foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
             dst[i] = src[i];
-        install_tp(tp, tp + gap);
+        install_tp(tp, block);
     }
 }
 
-/// musl ABI: returns dtv[ti_module] + ti_offset. Only module 1 is supported.
+/// musl ABI: returns dtv[ti_module] + ti_offset. With a loader-installed
+/// DTV every loaded module is covered; the self-initialized path only has
+/// module 1 (the executable).
 void* __tls_get_addr(tls_index* ti) nothrow @nogc
 {
     if (ti is null)
