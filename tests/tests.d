@@ -37,5 +37,11 @@ extern (C) void main() {
 	printf("Expected: %d\n", expected);
 	printf("Generated: %d\n", original_random);
 
+	// Bounded %s reads: precision must limit output before dereferencing
+	const char* s = "abcdef";
+	char[64] b;
+	int r = snprintf_(b.ptr, b.length, "[%5.3s][%-5.2s][%.0s][%s]", s, s, s, s);
+	printf("bounded %%s ret=%d out=%s\n", r, b.ptr);
+
 	return;
 }
