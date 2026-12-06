@@ -1217,11 +1217,7 @@ version (MinGW)
 else
 {
     ///
-    int fprintf(FILE* stream, scope const char* format, ...)
-    {
-        //stub
-        return 0;
-    }
+    int fprintf(FILE* stream, scope const char* format, ...);
     ///
     int fscanf(FILE* stream, scope const char* format, ...);
     ///
@@ -1411,11 +1407,7 @@ wint_t fgetwc(FILE* fp)
 ///
 char* fgets(char* s, int n, FILE* stream);
 ///
-int   fputs(scope const char* s, FILE* stream)
-{
-    //stub
-    return 0;
-}
+int   fputs(scope const char* s, FILE* stream);
 ///
 char* gets(char* s);
 ///
