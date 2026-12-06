@@ -187,7 +187,8 @@ private void fatal(const(char)[] msg) nothrow @nogc
     {
         import ldc.llvmasm;
         __asm!(void)("mov x8, #64\n mov x0, #2\n mov x1, $0\n mov x2, $1\n svc #0\n"
-                     ~ "mov x8, #93\n mov x0, #127\n svc #0\n", "r,r", p, len);
+                     ~ "mov x8, #93\n mov x0, #127\n svc #0\n",
+                     "r,r,~{x0},~{x1},~{x2},~{x8}", p, len);
     }
 }
 
@@ -271,8 +272,8 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
     // Copy the initialized TLS template, then place the TCB relative to it.
     // x86_64 musl: TLS block below TP -> block at a talign-aligned address,
     //              TP = block + s, TCB at TP (above the block).
-    // aarch64 musl: TCB in the TCB_SIZE bytes below TP (the ABI gap above TP
-    //               is exactly TCB_SIZE), TLS block at TP + TCB_SIZE, aligned.
+    // aarch64 musl: TCB in the TCB_SIZE bytes below TP, TLS block at
+    //               TP + align_up(TCB_SIZE, p_align), p_align-aligned.
     version (X86_64)
     {
         immutable block = (base + talign - 1) & ~(talign - 1);
@@ -286,10 +287,12 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
     }
     else version (AArch64)
     {
-        immutable block = (base + 2 * TCB_SIZE + talign - 1) & ~(talign - 1);
+        // ABI gap above TP is align_up(TCB_SIZE, p_align); the block sits at
+        // TP + gap and must itself be p_align-aligned, so align TP first.
+        immutable tp = (base + TCB_SIZE + talign - 1) & ~(talign - 1);
+        immutable block = tp + ((TCB_SIZE + talign - 1) & ~(talign - 1));
         if (block - base + s > tls_area.length)
             fatal("butterlibc: PT_TLS template too large for tls_area\n");
-        immutable tp = block - TCB_SIZE;
         auto dst = cast(ubyte*)block;
         auto src = cast(const(ubyte)*)tls_ph.p_vaddr;
         foreach (i; 0 .. cast(size_t)tls_ph.p_filesz)
