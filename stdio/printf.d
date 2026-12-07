@@ -827,7 +827,9 @@ static if (PRINTF_SUPPORT_EXPONENTIAL) {
         if (p is null) {
           p = cast(char*)"(null)";
         }
-        uint l = _strnlen_s(p, precision ? precision : cast(size_t)-1);
+        // bound the scan by the precision flag, not by precision != 0: "%.0s"
+        // must not read the string at all
+        uint l = _strnlen_s(p, (flags & FLAGS_PRECISION) ? precision : cast(size_t)-1);
         // pre padding
         if (flags & FLAGS_PRECISION) {
           l = (l < precision ? l : precision);

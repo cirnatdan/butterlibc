@@ -27,6 +27,9 @@ struct _vfprintf_state
 // (index < ret) are preserved.
 static void _vfprintf_flush(_vfprintf_state* st, size_t count)
 {
+    // Once a chunk fails, do not write later chunks to the stream.
+    if (st.failed)
+        return;
     // A write callback that returns less than requested (including 0)
     // signals an output error rather than a partial write to retry.
     size_t n = st.stream.write(st.stream,
