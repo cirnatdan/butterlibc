@@ -3,8 +3,8 @@ module stdio.vfprintf;
 import stdio;
 import stdarg;
 
-version (Linux_Musl):
-
+version (Linux_Musl)
+{
 extern (C):
 
 // Import the internal formatter from printf.d
@@ -27,6 +27,9 @@ struct _vfprintf_state
 // (index < ret) are preserved.
 static void _vfprintf_flush(_vfprintf_state* st, size_t count)
 {
+    // Once a chunk fails, do not write later chunks to the stream.
+    if (st.failed)
+        return;
     // A write callback that returns less than requested (including 0)
     // signals an output error rather than a partial write to retry.
     size_t n = st.stream.write(st.stream,
@@ -80,4 +83,34 @@ int vfprintf(FILE* stream, const char* format, va_list args)
         return -1;
     }
     return cast(int)st.written;
+}
+
+}
+else
+{
+extern(C):
+
+union arg
+{
+	ulong i;
+	real f;
+	void *p;
+};
+
+//static void out(FILE *f, const char *s, size_t l)
+//{
+//	if (!(f.flags & F_ERR)) __fwritex(cast(void *) s, l, f);
+//}
+
+int printf_core(FILE *f, const char* fmt, va_list* ap, arg *nl_arg, int* nl_type)
+{
+	//TODO
+	return 0;
+}
+
+int vfprintf(FILE* f, const char* fmt, ...)
+{
+	//TODO
+	return 0;
+}
 }
