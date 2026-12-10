@@ -952,6 +952,35 @@ int vsnprintf_(char* buffer, size_t count, const char* format, va_list va)
   return _vsnprintf(&_out_buffer, buffer, count, format, va);
 }
 
+// C99 ABI names (the _-suffixed ones above are the D-facing entry points)
+extern(C) int sprintf(char* buffer, const char* format, ...)
+{
+  va_list va;
+  va_start(va, format);
+  const int ret = _vsnprintf(&_out_buffer, buffer, cast(size_t)-1, format, va);
+  va_end(va);
+  return ret;
+}
+
+extern(C) int snprintf(char* buffer, size_t count, const char* format, ...)
+{
+  va_list va;
+  va_start(va, format);
+  const int ret = _vsnprintf(&_out_buffer, buffer, count, format, va);
+  va_end(va);
+  return ret;
+}
+
+extern(C) int vsprintf(char* buffer, const char* format, va_list va)
+{
+  return _vsnprintf(&_out_buffer, buffer, cast(size_t)-1, format, va);
+}
+
+extern(C) int vsnprintf(char* buffer, size_t count, const char* format, va_list va)
+{
+  return _vsnprintf(&_out_buffer, buffer, count, format, va);
+}
+
 alias out_fct_hack = @nogc void function(char character, void* arg);
 extern(C) int fctprintf(out_fct_hack out_fct, void* arg, const char* format, ...)
 {
