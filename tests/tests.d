@@ -1,6 +1,9 @@
 import prng.rand;
 import stdio.printf;
 
+extern(C) @nogc nothrow char* strcpy(char* s1, const char* s2);
+extern(C) @nogc nothrow size_t strlen(const char* s);
+
 extern(C) void test_varargs() {}
 @nogc extern(C) void __assert(const char* file, const char* expr, uint line);
 
@@ -48,6 +51,16 @@ extern (C) void main() {
 		if (expected_str[i] != b[i]) { ok = false; break; }
 	if (!ok) __assert(__FILE__.ptr, "bounded %s check".ptr, __LINE__);
 	printf("bounded %%s ret=%d out=%s\n", r, b.ptr);
+
+	// strcpy: copies and NUL-terminates
+	char[32] dst;
+	strcpy(dst.ptr, "hello butterlibc");
+	const char* exp = "hello butterlibc";
+	bool ok2 = strlen(dst.ptr) == 16;
+	for (size_t i = 0; i <= 16; i++)
+		if (dst[i] != exp[i]) { ok2 = false; break; }
+	if (!ok2) __assert(__FILE__.ptr, "strcpy check".ptr, __LINE__);
+	printf("strcpy out=%s len=%d\n", dst.ptr, cast(int)strlen(dst.ptr));
 
 	return;
 }
