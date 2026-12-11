@@ -3,6 +3,3 @@
 *.so
 .idea/
 tests.exe
-tests/tls_test
-build/
-PR_DRAFT.md
