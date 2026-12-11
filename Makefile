@@ -83,7 +83,8 @@ libbutterc.so: default crt0.o
 	    -shared
 
 test: default crt0.o
-	$(DMD) -betterC -c -version=$(VERSION) tests/tests.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	rm -f tests/*.o
+	$(DMD) -betterC -c -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(LD) -o tests.exe -static crt0.o tls.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o object.o posix/sys/writev.o tests/*.o #-macosx_version_min 10.7.0
 	./tests.exe
 
