@@ -2083,6 +2083,27 @@ version (Windows)
         _O_BINARY = 0x8000, ///
         O_BINARY = _O_BINARY, ///
     }
+}
+else version (Linux_Musl)
+{
+    // file open flags (Linux)
+    enum
+    {
+        _O_RDONLY = 0x0000, ///
+        O_RDONLY = _O_RDONLY, ///
+        _O_WRONLY = 0x0001, ///
+        O_WRONLY = _O_WRONLY, ///
+        _O_RDWR   = 0x0002, ///
+        O_RDWR = _O_RDWR, ///
+        _O_APPEND = 0x0400, ///
+        O_APPEND = _O_APPEND, ///
+        _O_CREAT  = 0x0040, ///
+        O_CREAT = _O_CREAT, ///
+        _O_TRUNC  = 0x0200, ///
+        O_TRUNC = _O_TRUNC, ///
+        _O_EXCL   = 0x0080, ///
+        O_EXCL = _O_EXCL, ///
+    }
 
     enum
     {

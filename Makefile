@@ -85,7 +85,7 @@ libbutterc.so: default crt0.o
 test: default crt0.o
 	rm -f tests/*.o
 	$(DMD) -betterC -c -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(LD) -o tests.exe -static crt0.o tls.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o string/strcpy.o string/strlen.o object.o errno.o posix/sys/writev.o posix/sys/read.o tests/*.o #-macosx_version_min 10.7.0
+	$(LD) -o tests.exe -static crt0.o tls.o stdio/printf.o stdio/fopen.o stdio/fclose.o stdio/fread.o stdio/fgets.o stdio/ferror.o stdio/feof.o stdio/fflush.o stdio/putc.o stdio/fputs.o stdio/__fopen_read.o stdio/__stdio_read.o stdio/__stdio_write.o stdio/__stdio_seek.o stdio/__stdio_close.o stdio/__towrite.o stdio/stdin.o stdio/stdout.o stdio/stderr.o stdio/__stdout_write.o stdio/fwrite.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o string/strcpy.o string/strlen.o object.o errno.o posix/sys/writev.o posix/sys/read.o posix/sys/open.o posix/sys/uio.o posix/sys/ioctl.o sys/linux/syscalls.o tests/*.o #-macosx_version_min 10.7.0
 	./tests.exe
 
 .PHONY: all test clean install uninstall
