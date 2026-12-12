@@ -1277,132 +1277,17 @@ version (Darwin) {
     }
 }
 version (Linux_Musl) { //musl
-    import stdio.__towrite;
-    nothrow:
-    int __toread(FILE *f)
-    {
-        int mode = f.mode | f.mode - 1;
-	    f.mode = mode;
-	    if (f.wpos != f.wbase) f.write(f, cast(const(ubyte*))0, cast(ulong)0);
-	    f.wpos = f.wbase = f.wend = cast(ubyte*)0;
-	    if (f.flags & F_NORD) {
-	        int flags = f.flags | F_ERR;
-		    f.flags = flags;
-		    return EOF;
-	    }
-	    f.rpos = f.rend = f.buf + f.buf_size;
-	    return (f.flags & F_EOF) ? EOF : 0;
-    }
+    import stdio.__toread;
+    import stdio.__uflow;
+    import stdio.__overflow;
+    import stdio.putc_unlocked;
 
-    nothrow:
-    int __uflow(FILE *f)
-    {
-	    ubyte c;
-	    if (!__toread(f) && f.read(f, &c, 1)==1) return c;
-	    return EOF;
-    }
-
-    int __overflow(FILE *f, int _c)
-    {
-        ubyte c = cast(ubyte)_c;
-
-        if (!f.wend && __towrite(f)) return EOF;
-        if (f.wpos != f.wend && c != f.lbf) {
-            auto next = f.wpos + 1;
-            f.wpos = next;
-            return *f.wpos = c;
-        }
-        if (f.write(f, &c, 1) != 1) return EOF;
-        return c;
-    }
-
-    extern(C) int getc_unlocked(FILE *f)
-    {
-        if (f.rpos != f.rend) {
-            *(f).rpos = cast(ubyte)(*(f).rpos + 1);
-            return *(f).rpos;
-        }
-        return __uflow(f);
-    }
-
-    int fputc(int c, FILE *f)
-    {
-        return do_putc(c, f);
-    }
-
-    static int do_putc(int c, FILE *f)
-    {
-        return putc_unlocked(c, f);
-    }
-
-    static int putc_unlocked(int c, FILE *f)
-    {
-        if ((cast(ubyte)c != f.lbf) && (f.wpos != f.wend)) {
-            auto next = f.wpos + 1;
-            f.wpos = next;
-            return *f.wpos = cast(ubyte)c;
-        } else {
-            return __overflow(f, cast(ubyte)c);
-        }
-    }
+    extern(C):
+    int fputc(int c, FILE *f);
+    int getc_unlocked(FILE *f);
+    wint_t fgetwc(FILE* fp);
 }
 //musl
-static wint_t __fgetwc_unlocked_internal(FILE *f)
-{
-    wchar_t wc;
-    int c;
-    size_t l;
-
-    /* Convert character from buffer if possible */
-    //if (f.rpos != f.rend) {
-    //    l = mbtowc(&wc, cast(void *)f.rpos, f.rend - f.rpos);
-    //    if (l+1 >= 1) {
-    //        f.rpos += l + !l; /* l==0 means 1 byte, null */
-    //        return wc;
-    //    }
-    //}
-
-    /* Convert character byte-by-byte */
-    mbstate_t st = cast(mbstate_t)0;
-    ubyte b;
-    int first = 1;
-    do {
-        c = getc_unlocked(f);
-        b = cast(ubyte)c;
-        if (c < 0) {
-            //TODO: fix errno if (!first) errno = EILSEQ;
-            return WEOF;
-        }
-        l = mbrtowc(&wc, cast(const char *)&b, 1, &st);
-        if (l == -1) {
-            if (!first) ungetc(b, f);
-            return WEOF;
-        }
-        first = 0;
-    } while (l == -2);
-
-    return wc;
-}
-//musl
-wint_t __fgetwc_unlocked(FILE *f)
-{
-    shared(locale_t*) ploc = &CURRENT_LOCALE;
-    shared(locale_t) loc = *ploc;
-    if (f.mode <= 0) fwide(f, 1);
-    *ploc = f.locale;
-    wchar_t wc = __fgetwc_unlocked_internal(f);
-    *ploc = loc;
-    return wc;
-}
-//musl
-wint_t fgetwc(FILE* fp)
-{
-    wint_t c;
-    //TODO FLOCK(f);
-    c = __fgetwc_unlocked(fp);
-    //TODO FUNLOCK(f);
-    return c;
-}
 
 ///
 char* fgets(char* s, int n, FILE* stream);
