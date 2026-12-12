@@ -13,6 +13,9 @@ private int flush_one(FILE* stream)
 	if (*pwrite is null) return 0;
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwbase = cast(ubyte**)&stream.wbase;
+	auto pwend = cast(ubyte**)&stream.wend;
+	auto pbuf = cast(ubyte**)&stream.buf;
+	auto pbuf_size = cast(size_t*)&stream.buf_size;
 	auto pflags = cast(uint*)&stream.flags;
 	if (*pwpos > *pwbase)
 	{
@@ -21,6 +24,9 @@ private int flush_one(FILE* stream)
 		(*pwrite)(stream, null, 0);
 		if (*pflags & F_ERR) return -1;
 		*pwpos = *pwbase;
+		// restore write window (buf_size may be 0 for unbuffered streams)
+		if (*pwend <= *pwbase)
+			*pwend = *pbuf + BUFSIZ;
 	}
 	return 0;
 }

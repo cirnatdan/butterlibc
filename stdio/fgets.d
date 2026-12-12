@@ -26,6 +26,7 @@ char* fgets(char* s, int n, FILE* stream)
 		}
 		else
 		{
+			if (*pflags & F_EOF) break;
 			if (*pread is null)
 			{
 				*pflags = *pflags | F_ERR;
@@ -33,14 +34,12 @@ char* fgets(char* s, int n, FILE* stream)
 			}
 			ubyte b;
 			if ((*pread)(stream, &b, 1) != 1)
-				break;
+				break; // current read failed; F_EOF or F_ERR now set
 			c = b;
 		}
 		s[i++] = cast(char)c;
 		if (c == '\n') break;
 	}
-	// error takes precedence over partial data
-	if (*pflags & F_ERR) return null;
 	if (i == 0) return null;
 	s[i] = 0;
 	return s;

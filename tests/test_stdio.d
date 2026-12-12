@@ -39,7 +39,10 @@ extern (C) void test_stdio_bounds() {
 
 @nogc
 extern (C) void test_stdio_streams() {
-	const char* path = "/tmp/butterlibc_test_stream.txt";
+	// per-run unique path to avoid collisions between parallel checkouts
+	char[64] pathbuf;
+	int plen = snprintf_(pathbuf.ptr, pathbuf.length, "/tmp/butterlibc_test_%d.txt", cast(int)syscall(SYS.getpid));
+	const char* path = pathbuf.ptr;
 	const char* content = "hello streams\nline two\n";
 
 	// write: fopen "w", fputs, fflush, fclose
@@ -82,8 +85,8 @@ extern (C) void test_stdio_streams() {
 
 	fclose(rf);
 
-	// ferror on a bad stream: fopen nonexistent file
-	FILE* bad = fopen("nonexistent_file_xyz.txt", "r");
+	// ferror on a bad stream: fopen nonexistent file in /tmp (guaranteed absent)
+	FILE* bad = fopen("/tmp/butterlibc_no_such_file_xyz.txt", "r");
 	if (bad !is null) __assert(__FILE__.ptr, "fopen nonexistent should fail".ptr, __LINE__);
 
 	// putc test: write a char via putc, flush, read back
