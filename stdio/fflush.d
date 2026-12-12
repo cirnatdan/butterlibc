@@ -40,3 +40,9 @@ int fflush(FILE* stream)
 	}
 	return flush_one(stream);
 }
+
+// Called from crt0 before exit to flush all buffered output streams
+extern(C) void __stdio_cleanup()
+{
+	fflush(null);
+}

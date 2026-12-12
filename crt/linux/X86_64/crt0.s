@@ -16,6 +16,7 @@ _start:
   mov %r13, %rsi
   mov %r14, %rdx
   call main
+  call __stdio_cleanup
   mov %rax, %rdi
   mov $60, %rax
   syscall
