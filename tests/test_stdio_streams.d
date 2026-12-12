@@ -25,7 +25,7 @@ extern(C) @nogc nothrow long lseek(int fd, long offset, int whence)
 
 @nogc
 extern (C) void test_stdio_streams() {
-	const char* path = "test_stream_tmp.txt";
+	const char* path = "/tmp/butterlibc_test_stream.txt";
 	const char* content = "hello streams\nline two\n";
 
 	// write: fopen "w", fputs, fflush, fclose
