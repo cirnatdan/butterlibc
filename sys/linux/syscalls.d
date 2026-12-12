@@ -767,6 +767,7 @@ else version(AArch64)
         readv = 65,
         writev = 66,
         unlinkat = 35,
+        getpid = 172,
     }
 
     // AArch64 syscall implementation with proper C linkage
