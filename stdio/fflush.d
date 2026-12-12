@@ -1,24 +1,42 @@
 module stdio.fflush;
 
 import stdio;
+import stdio.fopen : fopen_pool, fopen_used, MAX_FOPEN;
 
 extern(C):
 @nogc:
 nothrow:
 
-int fflush(FILE* stream)
+private int flush_one(FILE* stream)
 {
-	if (stream is null) return 0;
 	auto pwrite = cast(typeof(stream.write)*)&stream.write;
 	if (*pwrite is null) return 0;
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwbase = cast(ubyte**)&stream.wbase;
+	auto pflags = cast(uint*)&stream.flags;
 	if (*pwpos > *pwbase)
 	{
-		size_t len = cast(size_t)(*pwpos - *pwbase);
-		if ((*pwrite)(stream, *pwbase, len) != len)
-			return -1;
+		// Pass 0-length data: __stdio_write already includes wbase..wpos
+		// in its first iov, so this only triggers the flush of pending bytes.
+		(*pwrite)(stream, null, 0);
+		if (*pflags & F_ERR) return -1;
 		*pwpos = *pwbase;
 	}
 	return 0;
+}
+
+int fflush(FILE* stream)
+{
+	if (stream is null)
+	{
+		// flush all live fopen pool output streams plus stdout/stderr
+		int r = 0;
+		for (int i = 0; i < MAX_FOPEN; i++)
+			if (fopen_used[i])
+				if (flush_one(&fopen_pool[i]) != 0) r = -1;
+		if (stdout !is null && flush_one(stdout) != 0) r = -1;
+		if (stderr !is null && flush_one(stderr) != 0) r = -1;
+		return r;
+	}
+	return flush_one(stream);
 }

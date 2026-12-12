@@ -20,12 +20,22 @@ int putc(int c, FILE* stream)
 
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwend = cast(ubyte**)&stream.wend;
+	auto plbf = cast(int*)&stream.lbf;
 
 	if (*pwend is null || *pwpos is null)
 	{
 		ubyte b = cast(ubyte)c;
 		if ((*pwrite)(stream, &b, 1) != 1) return -1;
 		return b;
+	}
+
+	// line-buffered: flush when char matches lbf delimiter
+	if (*plbf >= 0 && c == *plbf)
+	{
+		*(*pwpos) = cast(ubyte)c;
+		*pwpos += 1;
+		if (fflush(stream) != 0) return -1;
+		return cast(ubyte)c;
 	}
 
 	if (*pwpos < *pwend)

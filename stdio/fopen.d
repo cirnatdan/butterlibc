@@ -14,7 +14,7 @@ nothrow:
 // static pool of FILE structs (no malloc available)
 enum MAX_FOPEN = 8;
 __gshared FILE[MAX_FOPEN] fopen_pool;
-private __gshared ubyte[MAX_FOPEN][BUFSIZ + UNGET] fopen_bufs;
+private __gshared ubyte[BUFSIZ + UNGET][MAX_FOPEN] fopen_bufs;
 __gshared bool[MAX_FOPEN] fopen_used;
 
 FILE* fopen(scope const char* filename, scope const char* mode)
