@@ -1308,9 +1308,10 @@ version (Linux_Musl) { //musl
 
         if (!f.wend && __towrite(f)) return EOF;
         if (f.wpos != f.wend && c != f.lbf) {
-            auto next = f.wpos + 1;
-            f.wpos = next;
-            return *f.wpos = c;
+            *f.wpos = c;
+            auto wnext = f.wpos + 1;
+            f.wpos = wnext;
+            return c;
         }
         if (f.write(f, &c, 1) != 1) return EOF;
         return c;
@@ -1319,8 +1320,10 @@ version (Linux_Musl) { //musl
     extern(C) int getc_unlocked(FILE *f)
     {
         if (f.rpos != f.rend) {
-            *(f).rpos = cast(ubyte)(*(f).rpos + 1);
-            return *(f).rpos;
+            int c = *f.rpos;
+            auto rnext = f.rpos + 1;
+            f.rpos = rnext;
+            return c;
         }
         return __uflow(f);
     }
@@ -1338,9 +1341,10 @@ version (Linux_Musl) { //musl
     static int putc_unlocked(int c, FILE *f)
     {
         if ((cast(ubyte)c != f.lbf) && (f.wpos != f.wend)) {
-            auto next = f.wpos + 1;
-            f.wpos = next;
-            return *f.wpos = cast(ubyte)c;
+            *f.wpos = cast(ubyte)c;
+            auto wnext = f.wpos + 1;
+            f.wpos = wnext;
+            return cast(ubyte)c;
         } else {
             return __overflow(f, cast(ubyte)c);
         }

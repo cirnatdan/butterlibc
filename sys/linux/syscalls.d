@@ -759,13 +759,14 @@ else version(AArch64)
     enum SYS : c_long
     {
         write = 64,
-        open = 56,
+        openat = 56,
         ioctl = 29,
         close = 57,
         lseek = 62,
         read = 63,
         readv = 65,
         writev = 66,
+        unlinkat = 35,
     }
 
     // AArch64 syscall implementation with proper C linkage
@@ -782,6 +783,25 @@ extern(C) long __syscall(c_long n, long a, long b, long c)
         : "=r"(result)
         : "r"(n_ul), "r"(a_ul), "r"(b_ul), "r"(c_ul)
         : "x0", "x1", "x2", "x8", "memory";
+    }
+    return result;
+}
+
+    // 4-arg variant for openat (dirfd in x0)
+extern(C) long __syscall4(c_long n, long a, long b, long c, long d)
+{
+    long result;
+    ulong n_ul = cast(ulong)n;
+    ulong a_ul = cast(ulong)a;
+    ulong b_ul = cast(ulong)b;
+    ulong c_ul = cast(ulong)c;
+    ulong d_ul = cast(ulong)d;
+    asm @nogc nothrow
+    {
+        "mov X8, %1\nmov X0, %2\nmov X1, %3\nmov X2, %4\nmov X3, %5\nsvc #0\nmov %0, X0\n"
+        : "=r"(result)
+        : "r"(n_ul), "r"(a_ul), "r"(b_ul), "r"(c_ul), "r"(d_ul)
+        : "x0", "x1", "x2", "x3", "x8", "memory";
     }
     return result;
 }
@@ -844,18 +864,19 @@ extern (C) long syscall(c_long number, ...)
     }
     else version (AArch64)
     {
-        // AArch64: svc instruction with arguments in x0-x2
+        // AArch64: svc instruction with arguments in x0-x5
         long result;
         ulong n_ul = cast(ulong)number;
         ulong a_ul = cast(ulong)a;
         ulong b_ul = cast(ulong)b;
         ulong c_ul = cast(ulong)c;
+        ulong d_ul = cast(ulong)d;
         asm @nogc nothrow
         {
-            "mov X8, %1\nmov X0, %2\nmov X1, %3\nmov X2, %4\nsvc #0\nmov %0, X0\n"
+            "mov X8, %1\nmov X0, %2\nmov X1, %3\nmov X2, %4\nmov X3, %5\nsvc #0\nmov %0, X0\n"
             : "=r"(result)
-            : "r"(n_ul), "r"(a_ul), "r"(b_ul), "r"(c_ul)
-            : "x0", "x1", "x2", "x8", "memory";
+            : "r"(n_ul), "r"(a_ul), "r"(b_ul), "r"(c_ul), "r"(d_ul)
+            : "x0", "x1", "x2", "x3", "x8", "memory";
         }
         return result;
     }

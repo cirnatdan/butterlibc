@@ -86,6 +86,9 @@ extern (C) void test_stdio_streams() {
 	if (n != 1 || pbuf[0] != 'X') __assert(__FILE__.ptr, "fread putc char".ptr, __LINE__);
 	fclose(pf2);
 
-	syscall(SYS.unlink, cast(long)path);
+	version (AArch64)
+		syscall(SYS.unlinkat, -100 /*AT_FDCWD*/, cast(long)path, 0);
+	else
+		syscall(SYS.unlink, cast(long)path);
 	printf("stdio_streams: all checks passed\n");
 }

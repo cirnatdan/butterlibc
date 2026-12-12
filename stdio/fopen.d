@@ -47,20 +47,15 @@ FILE* fopen(scope const char* filename, scope const char* mode)
 		}
 	}
 
-	int fd = open(filename, flags, 420); // 0644 octal
-	if (fd < 0) return null;
-
 	int slot = -1;
 	for (int i = 0; i < MAX_FOPEN; i++)
 	{
 		if (!fopen_used[i]) { slot = i; break; }
 	}
-	if (slot < 0)
-	{
-		import sys.linux.syscalls : syscall, SYS;
-		syscall(SYS.close, fd);
-		return null;
-	}
+	if (slot < 0) return null;
+
+	int fd = open(filename, flags, 438); // 0666, kernel applies umask
+	if (fd < 0) return null;
 
 	fopen_used[slot] = true;
 	FILE* f = &fopen_pool[slot];

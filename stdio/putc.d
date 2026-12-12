@@ -10,7 +10,11 @@ int putc(int c, FILE* stream)
 {
 	if (stream is null) return -1;
 	auto pflags = cast(uint*)&stream.flags;
-	if (*pflags & F_NOWR) return -1;
+	if (*pflags & F_NOWR)
+	{
+		*pflags = *pflags | F_ERR;
+		return -1;
+	}
 	auto pwrite = cast(typeof(stream.write)*)&stream.write;
 	if (*pwrite is null) return -1;
 
