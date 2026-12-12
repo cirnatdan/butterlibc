@@ -3,6 +3,7 @@ import stdio.printf;
 extern(C) @nogc nothrow void test_prng();
 extern(C) @nogc nothrow void test_stdio_bounds();
 extern(C) @nogc nothrow void test_strcpy();
+extern(C) @nogc nothrow void test_read();
 
 @nogc
 extern (C) void main() {
@@ -11,6 +12,7 @@ extern (C) void main() {
 	test_prng();
 	test_stdio_bounds();
 	test_strcpy();
+	test_read();
 
 	return;
 }
