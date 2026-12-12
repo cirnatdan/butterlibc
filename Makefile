@@ -61,7 +61,7 @@ default: crt0.o
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) exit/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/sys/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/abs.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/rand.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)

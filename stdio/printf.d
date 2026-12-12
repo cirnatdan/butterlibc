@@ -888,6 +888,9 @@ static if (PRINTF_SUPPORT_LONG_LONG) {
         format++;
         break;
 
+      // Note: %n (write-back) is deliberately unsupported — it is a
+      // format-string attack primitive and no supported consumer needs it.
+
       default :
         out_fct(*format, buffer, idx++, maxlen);
         format++;
@@ -945,6 +948,35 @@ extern(C) int vprintf_(const char* format, va_list args)
 
 
 int vsnprintf_(char* buffer, size_t count, const char* format, va_list va)
+{
+  return _vsnprintf(&_out_buffer, buffer, count, format, va);
+}
+
+// C99 ABI names (the _-suffixed ones above are the D-facing entry points)
+extern(C) int sprintf(char* buffer, const char* format, ...)
+{
+  va_list va;
+  va_start(va, format);
+  const int ret = _vsnprintf(&_out_buffer, buffer, cast(size_t)-1, format, va);
+  va_end(va);
+  return ret;
+}
+
+extern(C) int snprintf(char* buffer, size_t count, const char* format, ...)
+{
+  va_list va;
+  va_start(va, format);
+  const int ret = _vsnprintf(&_out_buffer, buffer, count, format, va);
+  va_end(va);
+  return ret;
+}
+
+extern(C) int vsprintf(char* buffer, const char* format, va_list va)
+{
+  return _vsnprintf(&_out_buffer, buffer, cast(size_t)-1, format, va);
+}
+
+extern(C) int vsnprintf(char* buffer, size_t count, const char* format, va_list va)
 {
   return _vsnprintf(&_out_buffer, buffer, count, format, va);
 }
