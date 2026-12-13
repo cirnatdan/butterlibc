@@ -29,9 +29,9 @@ private int flush_one(FILE* stream)
 		*pflags = (*pflags & ~F_ERR) | saved_err | new_err;
 		if (new_err) return -1;
 		*pwpos = *pwbase;
-		// restore write window (buf_size may be 0 for unbuffered streams)
+		// restore write window (may have collapsed if buf_size is 0)
 		if (*pwend <= *pwbase)
-			*pwend = *pbuf + BUFSIZ;
+			*pwend = *pbuf + *pbuf_size;
 	}
 	return 0;
 }
