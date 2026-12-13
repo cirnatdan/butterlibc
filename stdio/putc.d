@@ -20,7 +20,6 @@ int putc(int c, FILE* stream)
 
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwend = cast(ubyte**)&stream.wend;
-	auto pwbase = cast(ubyte**)&stream.wbase;
 	auto plbf = cast(int*)&stream.lbf;
 	auto pbuf_size = cast(size_t*)&stream.buf_size;
 	ubyte uc = cast(ubyte)c;
