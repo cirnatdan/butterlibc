@@ -18,6 +18,10 @@ int putc(int c, FILE* stream)
 	auto pwrite = cast(typeof(stream.write)*)&stream.write;
 	if (*pwrite is null) return -1;
 
+	// byte-output establishes byte orientation (C99)
+	auto pmode = cast(int*)&stream.mode;
+	if (*pmode == 0) *pmode = -1;
+
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwend = cast(ubyte**)&stream.wend;
 	auto plbf = cast(int*)&stream.lbf;

@@ -9,6 +9,9 @@ nothrow:
 size_t fread(scope void* ptr, size_t size, size_t nmemb, FILE* stream)
 {
 	if (stream is null || ptr is null || size == 0) return 0;
+	// byte-output establishes byte orientation (C99)
+	auto pmode = cast(int*)&stream.mode;
+	if (*pmode == 0) *pmode = -1;
 	size_t total = size * nmemb;
 	ubyte* dest = cast(ubyte*)ptr;
 	size_t got = 0;

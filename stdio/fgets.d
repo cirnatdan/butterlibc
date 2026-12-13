@@ -35,11 +35,10 @@ char* fgets(char* s, int n, FILE* stream)
 				return null;
 			}
 			ubyte b;
-			uint err_before = *pflags & F_ERR;
 			if ((*pread)(stream, &b, 1) != 1)
 			{
-				// only flag error if this read newly set F_ERR
-				if ((*pflags & F_ERR) && !err_before) read_error = true;
+				// read returned 0: error if F_EOF is not set
+				if (!(*pflags & F_EOF)) read_error = true;
 				break;
 			}
 			c = b;
