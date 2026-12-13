@@ -30,7 +30,7 @@ int putc(int c, FILE* stream)
 	}
 
 	// line-buffered: flush when char matches lbf delimiter
-	if (*plbf >= 0 && c == *plbf)
+	if (*plbf >= 0 && c == *plbf && *pwpos < *pwend)
 	{
 		*(*pwpos) = cast(ubyte)c;
 		*pwpos += 1;

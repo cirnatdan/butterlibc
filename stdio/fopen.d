@@ -5,7 +5,6 @@ import stdio.__fopen_read;
 import stdio.__stdio_write;
 import stdio.__stdio_close;
 import posix.sys.open;
-import posix.sys.types : off_t;
 
 extern(C):
 @nogc:
