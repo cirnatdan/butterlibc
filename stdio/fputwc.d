@@ -2,6 +2,7 @@ module stdio.fputwc;
 
 import wchar_;
 import stdio;
+import stdio.putc_unlocked : putc_unlocked;
 import limits;
 import posix.locale;
 import ctype;
