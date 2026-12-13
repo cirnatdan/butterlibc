@@ -6,9 +6,9 @@ extern(C):
 @nogc:
 nothrow:
 
-// Minimal exit(): terminate the process via exit_group(2).
-// When stdio streams are available, __stdio_cleanup should be
-// called here before the syscall (see musl exit.c / NetBSD exit.c).
+// exit(): terminate via exit_group(2).
+// TODO: call __stdio_cleanup() here once stdio streams (PR #20) land,
+// matching musl exit.c / NetBSD exit.c which flush stdio in exit().
 void exit(int status)
 {
 	syscall(SYS.exit_group, cast(long)status);
@@ -16,8 +16,9 @@ void exit(int status)
 	for (;;) {}
 }
 
-// _Exit: same as exit without cleanup (C99)
+// _Exit: terminate without cleanup (C99)
 extern(C) void _Exit(int status)
 {
-	exit(status);
+	syscall(SYS.exit_group, cast(long)status);
+	for (;;) {}
 }
