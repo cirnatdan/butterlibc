@@ -44,9 +44,15 @@ extern (C) void test_stdio_streams() {
 	snprintf_(dirbuf.ptr, dirbuf.length, "/tmp/butterlibc_test_%d", cast(int)syscall(SYS.getpid));
 	const char* dir = dirbuf.ptr;
 	version (AArch64)
-		syscall(SYS.mkdirat, -100 /*AT_FDCWD*/, cast(long)dir, 448 /*0700*/);
+	{
+		if (syscall(SYS.mkdirat, -100 /*AT_FDCWD*/, cast(long)dir, 448 /*0700*/) < 0)
+			__assert(__FILE__.ptr, "mkdir".ptr, __LINE__);
+	}
 	else
-		syscall(SYS.mkdir, cast(long)dir, 448 /*0700*/);
+	{
+		if (syscall(SYS.mkdir, cast(long)dir, 448 /*0700*/) < 0)
+			__assert(__FILE__.ptr, "mkdir".ptr, __LINE__);
+	}
 
 	char[80] pathbuf;
 	snprintf_(pathbuf.ptr, pathbuf.length, "%s/stream.txt", dir);

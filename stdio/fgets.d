@@ -12,6 +12,7 @@ char* fgets(char* s, int n, FILE* stream)
 	if (n == 1) { s[0] = 0; return s; }
 
 	int i = 0;
+	bool read_error = false;
 	auto prpos = cast(ubyte**)&stream.rpos;
 	auto prend = cast(ubyte**)&stream.rend;
 	auto pread = cast(typeof(stream.read)*)&stream.read;
@@ -35,12 +36,17 @@ char* fgets(char* s, int n, FILE* stream)
 			}
 			ubyte b;
 			if ((*pread)(stream, &b, 1) != 1)
-				break; // current read failed; F_EOF or F_ERR now set
+			{
+				// distinguish current read error from EOF
+				if (*pflags & F_ERR) read_error = true;
+				break;
+			}
 			c = b;
 		}
 		s[i++] = cast(char)c;
 		if (c == '\n') break;
 	}
+	if (read_error) return null;
 	if (i == 0) return null;
 	s[i] = 0;
 	return s;

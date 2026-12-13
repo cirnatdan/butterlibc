@@ -20,32 +20,44 @@ int putc(int c, FILE* stream)
 
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwend = cast(ubyte**)&stream.wend;
+	auto pwbase = cast(ubyte**)&stream.wbase;
 	auto plbf = cast(int*)&stream.lbf;
+	auto pbuf_size = cast(size_t*)&stream.buf_size;
+	ubyte uc = cast(ubyte)c;
 
-	if (*pwend is null || *pwpos is null)
+	// unbuffered stream (wend null, or zero-capacity buffer): direct write
+	if (*pwend is null || *pwpos is null || *pbuf_size == 0)
 	{
-		ubyte b = cast(ubyte)c;
-		if ((*pwrite)(stream, &b, 1) != 1) return -1;
-		return b;
+		if ((*pwrite)(stream, &uc, 1) != 1) return -1;
+		return uc;
 	}
 
 	// line-buffered: flush when char matches lbf delimiter
-	if (*plbf >= 0 && c == *plbf && *pwpos < *pwend)
+	if (*plbf >= 0 && uc == cast(ubyte)*plbf)
 	{
-		*(*pwpos) = cast(ubyte)c;
-		*pwpos += 1;
+		if (*pwpos < *pwend)
+		{
+			*(*pwpos) = uc;
+			*pwpos += 1;
+		}
+		else
+		{
+			if (fflush(stream) != 0) return -1;
+			*(*pwpos) = uc;
+			*pwpos += 1;
+		}
 		if (fflush(stream) != 0) return -1;
-		return cast(ubyte)c;
+		return uc;
 	}
 
 	if (*pwpos < *pwend)
 	{
-		*(*pwpos) = cast(ubyte)c;
+		*(*pwpos) = uc;
 		*pwpos += 1;
-		return cast(ubyte)c;
+		return uc;
 	}
 	if (fflush(stream) != 0) return -1;
-	*(*pwpos) = cast(ubyte)c;
+	*(*pwpos) = uc;
 	*pwpos += 1;
-	return cast(ubyte)c;
+	return uc;
 }

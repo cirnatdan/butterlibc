@@ -3,6 +3,7 @@ module stdio.fopen;
 import stdio;
 import stdio.__fopen_read;
 import stdio.__stdio_write;
+import stdio.__stdio_seek;
 import stdio.__stdio_close;
 import posix.sys.open;
 
@@ -98,7 +99,7 @@ FILE* fopen(scope const char* filename, scope const char* mode)
 		*plbf = -1;
 	}
 	auto pseek = cast(typeof(f.seek)*)&f.seek;
-	*pseek = null;
+	*pseek = &__stdio_seek;
 	auto pclose = cast(typeof(f.close)*)&f.close;
 	*pclose = &__stdio_close;
 	auto plock = cast(int*)&f.lock;
