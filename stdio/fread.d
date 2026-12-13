@@ -16,6 +16,13 @@ size_t fread(scope void* ptr, size_t size, size_t nmemb, FILE* stream)
 	auto prpos = cast(ubyte**)&stream.rpos;
 	auto prend = cast(ubyte**)&stream.rend;
 	auto pread = cast(typeof(stream.read)*)&stream.read;
+	auto pflags = cast(uint*)&stream.flags;
+
+	if (*pread is null)
+	{
+		*pflags = *pflags | F_ERR;
+		return 0;
+	}
 
 	while (got < total)
 	{
@@ -31,8 +38,8 @@ size_t fread(scope void* ptr, size_t size, size_t nmemb, FILE* stream)
 			got += n;
 			continue;
 		}
+		if (*pflags & F_EOF) break;
 		// direct read into remaining space
-		if (*pread is null) break;
 		size_t want = total - got;
 		size_t n = (*pread)(stream, dest + got, want);
 		if (n == 0) break;

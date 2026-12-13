@@ -768,6 +768,7 @@ else version(AArch64)
         writev = 66,
         unlinkat = 35,
         getpid = 172,
+        mkdirat = 34,
     }
 
     // AArch64 syscall implementation with proper C linkage
@@ -872,12 +873,14 @@ extern (C) long syscall(c_long number, ...)
         ulong b_ul = cast(ulong)b;
         ulong c_ul = cast(ulong)c;
         ulong d_ul = cast(ulong)d;
+        ulong e_ul = cast(ulong)e;
+        ulong f_ul = cast(ulong)f;
         asm @nogc nothrow
         {
-            "mov X8, %1\nmov X0, %2\nmov X1, %3\nmov X2, %4\nmov X3, %5\nsvc #0\nmov %0, X0\n"
+            "mov X8, %1\nmov X0, %2\nmov X1, %3\nmov X2, %4\nmov X3, %5\nmov X4, %6\nmov X5, %7\nsvc #0\nmov %0, X0\n"
             : "=r"(result)
-            : "r"(n_ul), "r"(a_ul), "r"(b_ul), "r"(c_ul), "r"(d_ul)
-            : "x0", "x1", "x2", "x3", "x8", "memory";
+            : "r"(n_ul), "r"(a_ul), "r"(b_ul), "r"(c_ul), "r"(d_ul), "r"(e_ul), "r"(f_ul)
+            : "x0", "x1", "x2", "x3", "x4", "x5", "x8", "memory";
         }
         return result;
     }

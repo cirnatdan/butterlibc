@@ -2087,6 +2087,26 @@ version (Windows)
         _O_BINARY = 0x8000, ///
         O_BINARY = _O_BINARY, ///
     }
+
+    enum
+    {
+        _S_IREAD  = 0x0100, /// read permission, owner
+        S_IREAD = _S_IREAD, /// read permission, owner
+        _S_IWRITE = 0x0080, /// write permission, owner
+        S_IWRITE = _S_IWRITE, /// write permission, owner
+    }
+
+    enum
+    {
+        _SH_DENYRW = 0x10, /// deny read/write mode
+        SH_DENYRW = _SH_DENYRW, /// deny read/write mode
+        _SH_DENYWR = 0x20, /// deny write mode
+        SH_DENYWR = _SH_DENYWR, /// deny write mode
+        _SH_DENYRD = 0x30, /// deny read mode
+        SH_DENYRD = _SH_DENYRD, /// deny read mode
+        _SH_DENYNO = 0x40, /// deny none mode
+        SH_DENYNO = _SH_DENYNO, /// deny none mode
+    }
 }
 else version (Linux_Musl)
 {
@@ -2107,25 +2127,5 @@ else version (Linux_Musl)
         O_TRUNC = _O_TRUNC, ///
         _O_EXCL   = 0x0080, ///
         O_EXCL = _O_EXCL, ///
-    }
-
-    enum
-    {
-        _S_IREAD  = 0x0100, /// read permission, owner
-        S_IREAD = _S_IREAD, /// read permission, owner
-        _S_IWRITE = 0x0080, /// write permission, owner
-        S_IWRITE = _S_IWRITE, /// write permission, owner
-    }
-
-    enum
-    {
-        _SH_DENYRW = 0x10, /// deny read/write mode
-        SH_DENYRW = _SH_DENYRW, /// deny read/write mode
-        _SH_DENYWR = 0x20, /// deny write mode
-        SH_DENYWR = _SH_DENYWR, /// deny write mode
-        _SH_DENYRD = 0x30, /// deny read mode
-        SH_DENYRD = _SH_DENYRD, /// deny read mode
-        _SH_DENYNO = 0x40, /// deny none mode
-        SH_DENYNO = _SH_DENYNO, /// deny none mode
     }
 }

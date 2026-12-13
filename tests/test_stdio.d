@@ -39,9 +39,17 @@ extern (C) void test_stdio_bounds() {
 
 @nogc
 extern (C) void test_stdio_streams() {
-	// per-run unique path to avoid collisions between parallel checkouts
-	char[64] pathbuf;
-	int plen = snprintf_(pathbuf.ptr, pathbuf.length, "/tmp/butterlibc_test_%d.txt", cast(int)syscall(SYS.getpid));
+	// per-run private temp directory to avoid collisions and symlink attacks
+	char[64] dirbuf;
+	snprintf_(dirbuf.ptr, dirbuf.length, "/tmp/butterlibc_test_%d", cast(int)syscall(SYS.getpid));
+	const char* dir = dirbuf.ptr;
+	version (AArch64)
+		syscall(SYS.mkdirat, -100 /*AT_FDCWD*/, cast(long)dir, 448 /*0700*/);
+	else
+		syscall(SYS.mkdir, cast(long)dir, 448 /*0700*/);
+
+	char[80] pathbuf;
+	snprintf_(pathbuf.ptr, pathbuf.length, "%s/stream.txt", dir);
 	const char* path = pathbuf.ptr;
 	const char* content = "hello streams\nline two\n";
 
@@ -85,8 +93,10 @@ extern (C) void test_stdio_streams() {
 
 	fclose(rf);
 
-	// ferror on a bad stream: fopen nonexistent file in /tmp (guaranteed absent)
-	FILE* bad = fopen("/tmp/butterlibc_no_such_file_xyz.txt", "r");
+	// ferror on a bad stream: fopen nonexistent file inside the private dir
+	char[96] badbuf;
+	snprintf_(badbuf.ptr, badbuf.length, "%s/no_such_file.txt", dir);
+	FILE* bad = fopen(badbuf.ptr, "r");
 	if (bad !is null) __assert(__FILE__.ptr, "fopen nonexistent should fail".ptr, __LINE__);
 
 	// putc test: write a char via putc, flush, read back
@@ -104,8 +114,14 @@ extern (C) void test_stdio_streams() {
 	fclose(pf2);
 
 	version (AArch64)
+	{
 		syscall(SYS.unlinkat, -100 /*AT_FDCWD*/, cast(long)path, 0);
+		syscall(SYS.unlinkat, -100, cast(long)dir, 256 /*AT_REMOVEDIR*/);
+	}
 	else
+	{
 		syscall(SYS.unlink, cast(long)path);
+		syscall(SYS.rmdir, cast(long)dir);
+	}
 	printf("stdio_streams: all checks passed\n");
 }

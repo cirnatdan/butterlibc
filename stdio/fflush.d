@@ -21,8 +21,13 @@ private int flush_one(FILE* stream)
 	{
 		// Pass 0-length data: __stdio_write already includes wbase..wpos
 		// in its first iov, so this only triggers the flush of pending bytes.
+		// Save/restore F_ERR since it is sticky and may have been set earlier.
+		uint saved_err = *pflags & F_ERR;
+		*pflags = *pflags & ~F_ERR;
 		(*pwrite)(stream, null, 0);
-		if (*pflags & F_ERR) return -1;
+		uint new_err = *pflags & F_ERR;
+		*pflags = (*pflags & ~F_ERR) | saved_err | new_err;
+		if (new_err) return -1;
 		*pwpos = *pwbase;
 		// restore write window (buf_size may be 0 for unbuffered streams)
 		if (*pwend <= *pwbase)
