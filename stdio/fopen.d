@@ -64,7 +64,7 @@ FILE* fopen(scope const char* filename, scope const char* mode)
 	auto pbuf = cast(ubyte**)&f.buf;
 	*pbuf = cast(ubyte*)fopen_bufs[slot].ptr + UNGET;
 	auto pbuf_size = cast(size_t*)&f.buf_size;
-	*pbuf_size = 0; // unbuffered: __stdio_read reads directly into caller buffer
+	*pbuf_size = BUFSIZ;
 	auto pfd = cast(int*)&f.fd;
 	*pfd = fd;
 	uint fl = F_PERM;
