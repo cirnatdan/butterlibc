@@ -122,7 +122,7 @@ extern (C) void test_stdio_streams() {
 	version (AArch64)
 	{
 		syscall(SYS.unlinkat, -100 /*AT_FDCWD*/, cast(long)path, 0);
-		syscall(SYS.unlinkat, -100, cast(long)dir, 256 /*AT_REMOVEDIR*/);
+		syscall(SYS.unlinkat, -100, cast(long)dir, 512 /*AT_REMOVEDIR=0x200*/);
 	}
 	else
 	{

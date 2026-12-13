@@ -11,6 +11,10 @@ char* fgets(char* s, int n, FILE* stream)
 	if (s is null || stream is null || n <= 0) return null;
 	if (n == 1) { s[0] = 0; return s; }
 
+	// byte-input establishes byte orientation (C99)
+	auto pmode = cast(int*)&stream.mode;
+	if (*pmode == 0) *pmode = -1;
+
 	int i = 0;
 	bool read_error = false;
 	auto prpos = cast(ubyte**)&stream.rpos;
