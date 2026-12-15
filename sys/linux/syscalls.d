@@ -766,6 +766,8 @@ else version(AArch64)
         read = 63,
         readv = 65,
         writev = 66,
+        exit = 93,
+        exit_group = 94,
     }
 
     // AArch64 syscall implementation with proper C linkage
