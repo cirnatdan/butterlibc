@@ -769,6 +769,8 @@ else version(AArch64)
         unlinkat = 35,
         getpid = 172,
         mkdirat = 34,
+        exit = 93,
+        exit_group = 94,
     }
 
     // AArch64 syscall implementation with proper C linkage
