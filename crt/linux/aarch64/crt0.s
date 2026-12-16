@@ -19,7 +19,6 @@ _start:
   mov x1, x21              // argv  (2nd arg)
   mov x2, x22              // envp  (3rd arg)
   bl main                  // main(argc, argv, envp)
-  bl __stdio_cleanup       // flush all buffered output streams
   mov x0, xzr              // main is void; exit 0
-  mov x8, #93              // SYS_exit
-  svc #0
+  bl exit                  // exit() calls __stdio_cleanup then exit_group
+  // noreturn

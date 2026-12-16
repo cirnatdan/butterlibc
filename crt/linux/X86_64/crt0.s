@@ -16,8 +16,6 @@ _start:
   mov %r13, %rsi
   mov %r14, %rdx
   call main
-  mov %rax, %r15            # save main's return value (callee-saved)
-  call __stdio_cleanup
-  mov %r15, %rdi           # restore exit status
-  mov $60, %rax
-  syscall
+  mov %rax, %rdi           # exit status = main's return value
+  call exit                # exit() calls __stdio_cleanup then exit_group
+  # noreturn
