@@ -1,6 +1,7 @@
 module stdio.ungetc;
 
 import stdio;
+import stdio.__toread;
 
 extern(C):
 
