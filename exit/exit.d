@@ -1,16 +1,17 @@
 module exit.exit;
 
 import sys.linux.syscalls;
+import stdio.fflush : __stdio_cleanup;
 
 extern(C):
 @nogc:
 nothrow:
 
-// exit(): terminate via exit_group(2).
-// TODO: call __stdio_cleanup() here once stdio streams (PR #20) land,
-// matching musl exit.c / NetBSD exit.c which flush stdio in exit().
+// exit(): flush pending stdio output, then terminate via exit_group(2).
+// Follows musl exit.c / NetBSD exit.c which call __stdio_exit/__cleanup.
 void exit(int status)
 {
+	__stdio_cleanup();
 	syscall(SYS.exit_group, cast(long)status);
 	// noreturn: if syscall returns, loop
 	for (;;) {}
