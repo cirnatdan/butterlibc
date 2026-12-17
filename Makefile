@@ -61,7 +61,7 @@ default: crt0.o
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) exit/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) posix/sys/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/abs.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/rand.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
@@ -85,7 +85,7 @@ libbutterc.so: default crt0.o
 test: default crt0.o
 	rm -f tests/*.o
 	$(DMD) -betterC -c -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(LD) -o tests.exe -static crt0.o tls.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o string/strcpy.o string/strlen.o object.o errno.o posix/sys/writev.o posix/sys/read.o tests/*.o #-macosx_version_min 10.7.0
+	$(LD) -o tests.exe -static crt0.o tls.o stdio/printf.o string.o prng/rand.o stdarg.o exit/assert.o string/memcpy.o string/strcpy.o string/strlen.o object.o errno.o stdlib/strtoimax.o posix/sys/writev.o posix/sys/read.o tests/*.o #-macosx_version_min 10.7.0
 	./tests.exe
 
 .PHONY: all test clean install uninstall
