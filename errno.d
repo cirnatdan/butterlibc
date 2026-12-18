@@ -163,6 +163,7 @@ else
     {
         private int getErrno() { return __erno; }      // for internal use
         private int setErrno(int e) { __erno = e; return __erno; }   // for internal use
+        int* __errno_location() { return &__erno; }   // musl/glibc export
     }
 }
 

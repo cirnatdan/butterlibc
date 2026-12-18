@@ -10,8 +10,10 @@ nothrow:
 int getc_unlocked(FILE *f)
 {
 	if (f.rpos != f.rend) {
-		*(f).rpos = cast(ubyte)(*(f).rpos + 1);
-		return *(f).rpos;
+		int c = *f.rpos;
+		auto rnext = f.rpos + 1;
+		f.rpos = rnext;
+		return c;
 	}
 	return __uflow(f);
 }

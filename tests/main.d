@@ -4,6 +4,8 @@ extern(C) @nogc nothrow void test_prng();
 extern(C) @nogc nothrow void test_stdio_bounds();
 extern(C) @nogc nothrow void test_strcpy();
 extern(C) @nogc nothrow void test_read();
+extern(C) @nogc nothrow void test_stdio_streams();
+extern(C) @nogc nothrow void test_errno();
 extern(C) @nogc nothrow void test_strtoimax();
 
 @nogc
@@ -14,6 +16,8 @@ extern (C) void main() {
 	test_stdio_bounds();
 	test_strcpy();
 	test_read();
+	test_stdio_streams();
+	test_errno();
 	test_strtoimax();
 
 	return;
