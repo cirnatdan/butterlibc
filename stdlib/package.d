@@ -11,6 +11,8 @@
  * Standards: ISO/IEC 9899:1999 (E)
  * Source: $(DRUNTIMESRC src/core/stdc/_stdlib.d)
  */
+module stdlib;
+
 private import config;
 public import stddef; // for wchar_t
 import string;
