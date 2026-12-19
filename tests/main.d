@@ -8,6 +8,7 @@ extern(C) @nogc nothrow void test_stdio_streams();
 extern(C) @nogc nothrow void test_errno();
 extern(C) @nogc nothrow void test_strtoimax();
 extern(C) @nogc nothrow void test_malloc();
+extern(C) @nogc nothrow void test_atoi();
 
 @nogc
 extern (C) void main() {
@@ -21,6 +22,7 @@ extern (C) void main() {
 	test_errno();
 	test_strtoimax();
 	test_malloc();
+	test_atoi();
 
 	return;
 }
