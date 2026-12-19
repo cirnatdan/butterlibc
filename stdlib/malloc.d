@@ -1,5 +1,3 @@
-module stdlib.malloc;
-
 // Simple brk(2)-based heap allocator (v1: brk only, no mmap threshold).
 //
 // The heap is one contiguous region [heapStart, heapEnd) grown on demand via
@@ -230,8 +228,8 @@ Header* extendHeap(size_t need) @nogc nothrow
 			errno = cast(int)(-r);
 			return null;
 		}
-		ulong b = cast(ulong)r & ~(cast(ulong)ALIGNMENT - 1);
-		if (b != cast(ulong)r) // align the initial break up to 16 bytes
+		ulong b = (cast(ulong)r + (ALIGNMENT - 1)) & ~(cast(ulong)ALIGNMENT - 1);
+		if (b != cast(ulong)r) // extend the initial break up to 16-byte alignment
 		{
 			long r2 = syscall(SYS.brk, cast(long)b);
 			if (r2 < 0 || cast(ulong)r2 != b)
@@ -243,8 +241,18 @@ Header* extendHeap(size_t need) @nogc nothrow
 		heapStart = cast(void*)b;
 		heapEnd = cast(void*)b;
 	}
+	if (need > size_t.max - (PAGE - 1)) // page rounding must not wrap
+	{
+		errno = ENOMEM;
+		return null;
+	}
 	size_t amount = need > MIN_EXTEND ? need : MIN_EXTEND;
 	amount = (amount + (PAGE - 1)) & ~(PAGE - 1);
+	if (amount > size_t.max - cast(ulong)heapEnd) // heapEnd + amount must not wrap
+	{
+		errno = ENOMEM;
+		return null;
+	}
 	void* newEnd = cast(void*)(cast(ulong)heapEnd + amount);
 	long r = syscall(SYS.brk, cast(long)newEnd);
 	// brk returns the (unchanged) old break on failure, -errno on error

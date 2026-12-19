@@ -47,6 +47,11 @@ extern (C) void test_malloc() {
 	errno = 0;
 	if (malloc(cast(size_t)-1) !is null || errno != ENOMEM)
 		__assert(__FILE__.ptr, "malloc(huge) must fail with ENOMEM".ptr, __LINE__);
+	// near-SIZE_MAX request that passes the size guard must still fail
+	// cleanly in extendHeap (page-rounding overflow) -> null + ENOMEM
+	errno = 0;
+	if (malloc(cast(size_t)-31) !is null || errno != ENOMEM)
+		__assert(__FILE__.ptr, "malloc(SIZE_MAX-31) must fail with ENOMEM".ptr, __LINE__);
 
 	// realloc grow: contents preserved
 	ubyte* g = cast(ubyte*)malloc(32);
