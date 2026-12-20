@@ -15,7 +15,8 @@ nothrow:
 noreturn abort()
 {
 	long pid = syscall(SYS.getpid, cast(long)0);
-	syscall(SYS.kill, pid, cast(long)SIGABRT);
+	if (pid > 0)
+		syscall(SYS.kill, pid, cast(long)SIGABRT);
 	_Exit(134);
 	for (;;) {}
 }
