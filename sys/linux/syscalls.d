@@ -768,6 +768,7 @@ else version(AArch64)
         writev = 66,
         unlinkat = 35,
         getpid = 172,
+        kill = 129,
         mkdirat = 34,
         exit = 93,
         exit_group = 94,
