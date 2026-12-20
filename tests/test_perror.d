@@ -1,10 +1,10 @@
 import stdio.printf;
-import errno : errno, ENOENT, EINVAL;
+import errno : errno, ENOENT, EINVAL, __errno_location;
+import string : strerror;
+import stdlib.perror : perror;
 
-extern(C) @nogc nothrow char* strerror(int errnum);
-extern(C) @nogc nothrow void perror(const char* s);
-extern(C) @nogc nothrow int* __errno_location();
-
+// `assert` is a D keyword, so module exit.assert cannot be imported;
+// declared here like in the other test files
 @nogc extern(C) void __assert(const char* file, const char* expr, uint line);
 
 @nogc nothrow private bool streq(const char* a, const char* b)
@@ -14,7 +14,6 @@ extern(C) @nogc nothrow int* __errno_location();
 	return a[i] == b[i];
 }
 
-@nogc
 extern (C) void test_perror() {
 	// strerror: a known errno yields its message (ENOENT contains
 	// "No such file"), an unknown one yields "Unknown error N".
