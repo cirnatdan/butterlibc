@@ -9,6 +9,7 @@ extern(C) @nogc nothrow void test_errno();
 extern(C) @nogc nothrow void test_strtoimax();
 extern(C) @nogc nothrow void test_malloc();
 extern(C) @nogc nothrow void test_atoi();
+extern(C) @nogc nothrow void test_abort();
 
 @nogc
 extern (C) void main() {
@@ -23,6 +24,7 @@ extern (C) void main() {
 	test_strtoimax();
 	test_malloc();
 	test_atoi();
+	test_abort();
 
 	return;
 }
