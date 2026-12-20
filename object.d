@@ -12,7 +12,6 @@ else
     alias ptrdiff_t = int;
 }
 
-// noreturn return type, as in druntime's object.d (needed for noreturn abort())
 alias noreturn = typeof(*null);
 
 class TypeInfo {}
