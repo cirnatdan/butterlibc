@@ -12,4 +12,6 @@ else
     alias ptrdiff_t = int;
 }
 
+alias noreturn = typeof(*null);
+
 class TypeInfo {}
