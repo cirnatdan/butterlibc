@@ -382,12 +382,6 @@ ilseq:
 	return -1;
 }
 
-int wctomb(char* s, wchar_t wc)
-{
-    if (!s) return 0;
-    return cast(int)wcrtomb(s, wc, cast(mbstate_t*)(0));
-}
-
 bool IS_CODEUNIT(dchar c)
 {
     return cast(uint)c - 0xdf80 < 0x80;
@@ -396,7 +390,7 @@ bool IS_CODEUNIT(dchar c)
 size_t wcrtomb(char* s, wchar_t wc, mbstate_t* st)
 {
 	if (!s) return 1;
-	if (cast(char)wc < 0x80) {
+	if (wc < 0x80) { // full-width compare: cast(char)wc would alias e.g. U+0100 to NUL
 		*s = cast(char)wc;
 		return 1;
 	} else if (MB_CUR_MAX == 1) {
@@ -406,16 +400,16 @@ size_t wcrtomb(char* s, wchar_t wc, mbstate_t* st)
 		}
 		*s = cast(char)wc;
 		return 1;
-	} else if (cast(char)wc < 0x800) {
+	} else if (wc < 0x800) {
 		*s++ = cast(char)(0xc0 | (wc>>6));
 		*s = 0x80 | (wc&0x3f);
 		return 2;
-	} else if (cast(char)wc < 0xd800 || (cast(char)wc-0xe000 < 0x2000)) {
+	} else if (wc < 0xd800 || wc-0xe000 < 0x2000) {
 		*s++ = cast(char)(0xe0 | (wc>>12));
 		*s++ = 0x80 | ((wc>>6)&0x3f);
 		*s = 0x80 | (wc&0x3f);
 		return 3;
-	} else if (cast(char)wc-0x10000 < 0x100000) {
+	} else if (wc-0x10000 < 0x100000) {
 		*s++ = 0xf0 | (wc>>18);
 		*s++ = 0x80 | ((wc>>12)&0x3f);
 		*s++ = 0x80 | ((wc>>6)&0x3f);

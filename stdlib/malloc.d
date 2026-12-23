@@ -20,10 +20,9 @@ nothrow:
 
 import sys.linux.syscalls : syscall, SYS;
 import errno : errno, ENOMEM;
-
-// provided by string/memcpy.d and string.d (linked from string/memcpy.o / string.o)
-extern (C) @nogc nothrow void* memcpy(void* dest, const void* src, size_t n);
-extern (C) @nogc nothrow void* memset(void* s, int c, size_t n);
+// memcpy/memset belong to the string package (declared in string.d, defined in
+// string/memcpy.o and string.d itself) - import instead of re-declaring (qsort.d pattern)
+import string : memcpy, memset;
 
 ///
 void* malloc(size_t size)

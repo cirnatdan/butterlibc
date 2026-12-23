@@ -12,6 +12,7 @@ extern(C) @nogc nothrow void test_atoi();
 extern(C) @nogc nothrow void test_abort();
 extern(C) @nogc nothrow void test_perror();
 extern(C) @nogc nothrow void test_qsort();
+extern(C) @nogc nothrow void test_wctomb();
 
 @nogc
 extern (C) void main() {
@@ -29,6 +30,7 @@ extern (C) void main() {
 	test_abort();
 	test_perror();
 	test_qsort();
+	test_wctomb();
 
 	return;
 }
