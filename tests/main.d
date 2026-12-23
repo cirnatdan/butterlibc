@@ -11,6 +11,7 @@ extern(C) @nogc nothrow void test_malloc();
 extern(C) @nogc nothrow void test_atoi();
 extern(C) @nogc nothrow void test_abort();
 extern(C) @nogc nothrow void test_perror();
+extern(C) @nogc nothrow void test_qsort();
 
 @nogc
 extern (C) void main() {
@@ -27,6 +28,7 @@ extern (C) void main() {
 	test_atoi();
 	test_abort();
 	test_perror();
+	test_qsort();
 
 	return;
 }
