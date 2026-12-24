@@ -1,9 +1,8 @@
 import stdio.printf;
+import string : strcpy, strlen, strncmp;
 
-extern(C) @nogc nothrow char* strcpy(char* s1, const char* s2);
-extern(C) @nogc nothrow size_t strlen(const char* s);
-extern(C) @nogc nothrow int strncmp(const char* s1, const char* s2, size_t n);
-
+// `assert` is a D keyword, so module exit.assert cannot be imported;
+// declared here like in the other test files
 @nogc extern(C) void __assert(const char* file, const char* expr, uint line);
 
 @nogc
