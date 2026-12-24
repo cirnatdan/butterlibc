@@ -175,6 +175,13 @@ void    _Exit(int status);
 
 ///
 char*   getenv(scope const char* name);
+
+version (Linux_Musl)
+{
+    ///
+    extern __gshared char** environ; // defined in tls.d; set from the initial stack by __init_tls
+}
+
 ///
 int     system(scope const char* string);
 

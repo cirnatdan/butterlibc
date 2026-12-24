@@ -74,6 +74,13 @@ struct tls_index
     size_t ti_offset;
 }
 
+/// Environment pointer array: envp on the initial stack, i.e. argv[argc+1]
+/// onwards. Assigned by __init_tls (called from _start with the initial
+/// stack pointer) before main runs; null if there is no initial stack.
+/// Programs must start via butterlibc's _start so __init_tls runs — a foreign
+/// crt0 loading libbutterc.so leaves this null and getenv() returns null.
+__gshared char** environ;
+
 /// Static storage for the initial thread's TLS block and TCB.
 private align(16) __gshared ubyte[65536] tls_area; // .bss, so this costs no file size
 
@@ -203,6 +210,7 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
 
     // Walk the initial stack: argc, argv..., NULL, envp..., NULL, auxv...
     const(ulong)* p = sp !is null ? sp + 1 + argc + 1 : null;
+    environ = cast(char**)p;
     if (p !is null)
     {
         while (*p != 0)

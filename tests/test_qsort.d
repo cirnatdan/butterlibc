@@ -1,6 +1,7 @@
 import stdio.printf;
 import stdlib.qsort : qsort;
 import prng.rand : rand, srand;
+import string : strcmp;
 
 // `assert` is a D keyword, so module exit.assert cannot be imported;
 // declared here like in the other test files
@@ -13,18 +14,9 @@ extern(C) @nogc nothrow int cmp_int(const void* a, const void* b)
 	return x < y ? -1 : (x > y ? 1 : 0);
 }
 
-// strcmp() in string.d is still a stub returning 0, so compare byte-wise here
-// (same semantics as strcmp) over an array of char* elements.
 extern(C) @nogc nothrow int cmp_str(const void* a, const void* b)
 {
-	const(char)* s1 = *cast(const(char)**)a;
-	const(char)* s2 = *cast(const(char)**)b;
-	while (*s1 != '\0' && *s1 == *s2)
-	{
-		s1++;
-		s2++;
-	}
-	return cast(int)(cast(ubyte)*s1 - cast(ubyte)*s2);
+	return strcmp(*cast(const(char)**)a, *cast(const(char)**)b);
 }
 
 // 304 bytes: larger than qsort's 256-byte stack scratch, so sorting this

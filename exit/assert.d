@@ -22,6 +22,13 @@ extern (C) void __assert_rtn(const char* x, const char* y, const char* z, const 
 
 extern (C) void __assert(const char* file, const char* x, uint line)
 {
+    // Bind static-array addresses through D locals: a bare array symbol in an
+    // asm operand loads the array contents, not the address.
+    const(char)* sep = colon_space.ptr;
+    const(char)* atl = at_line_space.ptr;
+    char* buf = line_buffer.ptr;
+    ulong ln = line;
+
     // Simple assert implementation for BetterC mode
     version(AArch64) {
         // Simple implementation: just write a basic error message and exit
@@ -51,7 +58,7 @@ extern (C) void __assert(const char* file, const char* x, uint line)
 	        // Write ": " separator
 	        mov     RAX, 1;
 	        mov     RDI, 2;
-	        mov     RSI, colon_space;
+	        mov     RSI, sep;
 	        mov     RDX, 2;
 	        syscall;
 	        
@@ -72,14 +79,14 @@ extern (C) void __assert(const char* file, const char* x, uint line)
 	        // Write " at line " prefix
 	        mov     RAX, 1;
 	        mov     RDI, 2;
-	        mov     RSI, at_line_space;
+	        mov     RSI, atl;
 	        mov     RDX, 9;
 	        syscall;
 	        
 	        // Convert line number to string and write
-	        mov     RAX, line;      // line number
+	        mov     RAX, ln;        // line number
 	        mov     RDI, 10;        // base 10
-	        mov     RSI, line_buffer; // buffer start
+	        mov     RSI, buf;       // buffer start
 	        add     RSI, 10;        // end of buffer
 	        mov     [RSI], 10;      // newline
 	        dec     RSI;
@@ -94,7 +101,7 @@ extern (C) void __assert(const char* file, const char* x, uint line)
 	        inc     RSI;             // point to start of number
 	        
 	        // Calculate line number string length
-	        mov     RCX, line_buffer; // buffer start
+	        mov     RCX, buf;       // buffer start
 	        add     RCX, 11;        // end of buffer + newline
 	        sub     RCX, RSI;
 	        
