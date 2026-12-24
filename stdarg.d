@@ -965,9 +965,7 @@ else version (X86_64)
     {
     }
 
-    // alloca must be a compiler builtin - stack pointer adjustments in a callee won't persist
-    // The compiler provides builtin_alloca, so we just declare the symbol here
-    extern(C) @nogc nothrow void* alloca(size_t size);
+    import stdlib : alloca;
 
     ///
     void va_copy(out va_list dest, va_list src, void* storage = alloca(__va_list_tag.sizeof))
