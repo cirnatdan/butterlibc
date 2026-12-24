@@ -1,4 +1,4 @@
-module stdlib.perror;
+module stdio.perror;
 
 // perror() depends on fprintf, which is only implemented for Linux_Musl
 // (the else branch of stdio/fprintf.d is a silent stub). Reject other
@@ -27,5 +27,5 @@ version (Linux_Musl)
 }
 else
 {
-    static assert(false, "stdlib.perror: perror() is only implemented for Linux_Musl");
+    static assert(false, "stdio.perror: perror() is only implemented for Linux_Musl");
 }

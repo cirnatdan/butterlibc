@@ -84,16 +84,3 @@ version(X86_64)
 {
     enum _NSIG = 65;
 }
-
-version(Linux_Musl)
-{
-    int __libc_current_sigrtmax()
-    {
-	    return _NSIG-1;
-    }
-
-    int __libc_current_sigrtmin()
-    {
-	    return 35;
-    }
-}

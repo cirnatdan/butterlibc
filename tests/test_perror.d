@@ -1,7 +1,7 @@
 import stdio.printf;
 import errno : errno, ENOENT, EINVAL, __errno_location;
 import string : strerror;
-import stdlib.perror : perror;
+import stdio.perror : perror;
 
 // `assert` is a D keyword, so module exit.assert cannot be imported;
 // declared here like in the other test files
