@@ -77,6 +77,8 @@ struct tls_index
 /// Environment pointer array: envp on the initial stack, i.e. argv[argc+1]
 /// onwards. Assigned by __init_tls (called from _start with the initial
 /// stack pointer) before main runs; null if there is no initial stack.
+/// Programs must start via butterlibc's _start so __init_tls runs — a foreign
+/// crt0 loading libbutterc.so leaves this null and getenv() returns null.
 __gshared char** environ;
 
 /// Static storage for the initial thread's TLS block and TCB.
