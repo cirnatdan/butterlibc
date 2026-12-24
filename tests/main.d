@@ -4,6 +4,7 @@ extern(C) @nogc nothrow void test_prng();
 extern(C) @nogc nothrow void test_stdio_bounds();
 extern(C) @nogc nothrow void test_strcpy();
 extern(C) @nogc nothrow void test_strncmp();
+extern(C) @nogc nothrow void test_strcmp_memchr_strspn();
 extern(C) @nogc nothrow void test_read();
 extern(C) @nogc nothrow void test_stdio_streams();
 extern(C) @nogc nothrow void test_errno();
@@ -14,6 +15,7 @@ extern(C) @nogc nothrow void test_abort();
 extern(C) @nogc nothrow void test_perror();
 extern(C) @nogc nothrow void test_qsort();
 extern(C) @nogc nothrow void test_wctomb();
+extern(C) @nogc nothrow void test_getenv();
 
 @nogc
 extern (C) void main() {
@@ -23,6 +25,7 @@ extern (C) void main() {
 	test_stdio_bounds();
 	test_strcpy();
 	test_strncmp();
+	test_strcmp_memchr_strspn();
 	test_read();
 	test_stdio_streams();
 	test_errno();
@@ -33,6 +36,7 @@ extern (C) void main() {
 	test_perror();
 	test_qsort();
 	test_wctomb();
+	test_getenv();
 
 	return;
 }
