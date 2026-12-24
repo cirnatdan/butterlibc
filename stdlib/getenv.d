@@ -1,14 +1,9 @@
 module stdlib.getenv;
 
-// Signatures live in the package module; import them instead of redefining
-// them here (qsort.d pattern).
+import stdlib : environ;
 import string : strlen, strncmp;
 
 extern (C):
-
-// Defined in tls.d; __init_tls points it at envp on the initial stack.
-extern __gshared char** environ;
-
 @nogc:
 nothrow:
 

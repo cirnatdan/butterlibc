@@ -208,7 +208,7 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
 
     // Walk the initial stack: argc, argv..., NULL, envp..., NULL, auxv...
     const(ulong)* p = sp !is null ? sp + 1 + argc + 1 : null;
-    environ = cast(char**)p; // envp = argv[argc+1] onwards; null if no initial stack
+    environ = cast(char**)p;
     if (p !is null)
     {
         while (*p != 0)

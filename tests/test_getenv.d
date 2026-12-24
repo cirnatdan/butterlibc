@@ -1,11 +1,6 @@
 import stdio.printf;
 import string : strncmp;
-
-extern(C) @nogc nothrow char* getenv(scope const char* name);
-
-extern (C):
-// Defined in tls.d; __init_tls points it at envp on the initial stack.
-extern __gshared char** environ;
+import stdlib : getenv, environ;
 
 // `assert` is a D keyword, so module exit.assert cannot be imported;
 // declared here like in the other test files
