@@ -35,8 +35,11 @@ nothrow:
 ///
 void* memchr(return const void* s, int c, size_t n) pure
 {
-    //stub
-    return cast(void*)null;
+    const(ubyte)* p = cast(const(ubyte)*) s;
+    for (size_t i = 0; i < n; i++)
+        if (p[i] == cast(ubyte) c)
+            return cast(void*) (p + i);
+    return null;
 }
 ///
 int   memcmp(scope const void* s1, scope const void* s2, size_t n) pure;
@@ -69,8 +72,14 @@ inout(char)*  strchr(return inout(char)* s, int c) pure;
 ///
 int    strcmp(scope const char* s1, scope const char* s2) pure
 {
-    //stub
-    return 0;
+    const(char)* p1 = s1;
+    const(char)* p2 = s2;
+    while (*p1 != '\0' && *p1 == *p2)
+    {
+        p1++;
+        p2++;
+    }
+    return cast(int)(cast(ubyte)*p1 - cast(ubyte)*p2);
 }
 ///
 int    strcoll(scope const char* s1, scope const char* s2);
@@ -108,8 +117,21 @@ inout(char)*  strrchr(return inout(char)* s, int c) pure;
 ///
 size_t strspn(scope const char* s1, scope const char* s2) pure
 {
-    //stub
-    return 0;
+    size_t n = 0;
+    while (s1[n] != '\0')
+    {
+        bool found = false;
+        for (size_t i = 0; s2[i] != '\0'; i++)
+            if (s2[i] == s1[n])
+            {
+                found = true;
+                break;
+            }
+        if (!found)
+            break;
+        n++;
+    }
+    return n;
 }
 ///
 inout(char)*  strstr(return inout(char)* s1, scope const char* s2) pure;
