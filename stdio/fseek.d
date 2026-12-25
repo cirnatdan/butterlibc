@@ -2,7 +2,7 @@ module stdio.fseek;
 
 import stdio;
 import config : c_long;
-import errno : errno, EBADF, EINVAL, ESPIPE;
+import errno : errno, EBADF, EINVAL, EOVERFLOW, ESPIPE;
 import posix.sys.types : off_t;
 
 extern(C):
@@ -42,7 +42,15 @@ int fseek(FILE* stream, c_long offset, int whence)
 	// A relative seek must account for unread read-ahead data: the fd
 	// offset is ahead of the logical position by rend - rpos.
 	if (whence == SEEK_CUR && *prend !is null)
+	{
+		// musl: reject offsets that would underflow when adjusted
+		if (off < off_t.min + (*prend - *prpos))
+		{
+			errno = EOVERFLOW;
+			return -1;
+		}
 		off -= *prend - *prpos;
+	}
 
 	// Flush pending write data so the fd offset matches the logical
 	// position before seeking. __stdio_write nulls the write window on

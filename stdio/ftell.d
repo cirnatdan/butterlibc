@@ -2,7 +2,7 @@ module stdio.ftell;
 
 import stdio;
 import config : c_long;
-import errno : errno, EBADF, ESPIPE;
+import errno : errno, EBADF, EOVERFLOW, ESPIPE;
 import posix.sys.types : off_t;
 
 extern(C):
@@ -53,7 +53,17 @@ c_long ftell(FILE* stream)
 		pos += *prpos - *prend;
 	// pending write data: the fd is behind the logical position
 	if (*pwbase !is null)
+	{
+		// musl: reject positions that would overflow when adjusted
+		// (written as pos > max - pending so a negative pos cannot
+		// overflow the subtraction)
+		if (pos > off_t.max - (*pwpos - *pwbase))
+		{
+			errno = EOVERFLOW;
+			return -1;
+		}
 		pos += *pwpos - *pwbase;
+	}
 
 	return cast(c_long)pos;
 }
