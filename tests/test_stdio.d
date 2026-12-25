@@ -239,20 +239,20 @@ extern (C) void test_stdio_seek() {
 		__assert(__FILE__.ptr, "append wrote at EOF".ptr, __LINE__);
 	fclose(vf);
 
-	// update stream ("r+"): read, then a buffered write — ftell must
-	// count the read and write windows independently, and fseek must
-	// flush the pending write before repositioning
+	// update stream ("r+"): buffered write first, then a positioning
+	// fseek (the C update-stream contract requires a positioning call
+	// between output and input), then input — ftell must count the read
+	// and write windows independently and fseek must flush the pending
+	// write before repositioning
 	FILE* uf = fopen(path, "r+");
 	if (!uf) __assert(__FILE__.ptr, "fopen update".ptr, __LINE__);
-	n = fread(rbuf.ptr, 1, 1, uf);
-	if (n != 1 || rbuf[0] != 'A') __assert(__FILE__.ptr, "update read A".ptr, __LINE__);
 	if (putc('Z', uf) != 'Z') __assert(__FILE__.ptr, "update putc Z".ptr, __LINE__);
-	if (ftell(uf) != 2) __assert(__FILE__.ptr, "ftell update counts pending write".ptr, __LINE__);
+	if (ftell(uf) != 1) __assert(__FILE__.ptr, "ftell update counts pending write".ptr, __LINE__);
 	if (fseek(uf, 0, SEEK_SET) != 0) __assert(__FILE__.ptr, "update fseek flushes pending write".ptr, __LINE__);
 	if (ftell(uf) != 0) __assert(__FILE__.ptr, "ftell after update fseek".ptr, __LINE__);
 	n = fread(rbuf.ptr, 1, 2, uf);
-	if (n != 2 || rbuf[0] != 'A' || rbuf[1] != 'Z')
-		__assert(__FILE__.ptr, "update wrote over B".ptr, __LINE__);
+	if (n != 2 || rbuf[0] != 'Z' || rbuf[1] != 'B')
+		__assert(__FILE__.ptr, "update wrote over A".ptr, __LINE__);
 	if (fclose(uf) != 0) __assert(__FILE__.ptr, "fclose update".ptr, __LINE__);
 
 	// fseek flush failure sets errno: /dev/full fails every write with
