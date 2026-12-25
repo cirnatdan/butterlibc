@@ -1,6 +1,7 @@
 module stdio.__stdio_write;
 
 import stdio;
+import errno : errno;
 import posix.sys.uio;
 import sys.linux.syscalls;
 
@@ -25,6 +26,8 @@ size_t __stdio_write(FILE *f, const ubyte *buf, size_t len)
 			return len;
 		}
 		if (cnt < 0) {
+			// writev returns the raw syscall result: negative is -errno
+			errno = cast(int)(-cnt);
 			f.wpos = f.wbase = f.wend = cast(ubyte*)0;
 			auto flags = f.flags | F_ERR;
 			f.flags = flags;
