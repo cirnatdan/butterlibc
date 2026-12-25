@@ -1,4 +1,4 @@
-import stdio : FILE;
+import stdio : FILE, SEEK_SET, SEEK_CUR, SEEK_END, EOF;
 import stdio.printf;
 
 extern(C) @nogc nothrow void __assert(const char* file, const char* expr, uint line);
@@ -12,6 +12,10 @@ extern(C) @nogc nothrow int feof(FILE* stream);
 extern(C) @nogc nothrow int fflush(FILE* stream);
 extern(C) @nogc nothrow int putc(int c, FILE* stream);
 extern(C) @nogc nothrow int fputs(const char* s, FILE* stream);
+extern(C) @nogc nothrow int fseek(FILE* stream, long offset, int whence);
+extern(C) @nogc nothrow long ftell(FILE* stream);
+extern(C) @nogc nothrow void rewind(FILE* stream);
+extern(C) @nogc nothrow int ungetc(int c, FILE* stream);
 
 // unlink via direct syscall (posix unlink not yet implemented)
 extern(C) @nogc nothrow long syscall(long number, ...);
@@ -130,4 +134,97 @@ extern (C) void test_stdio_streams() {
 		syscall(SYS.rmdir, cast(long)dir);
 	}
 	printf("stdio_streams: all checks passed\n");
+}
+
+@nogc
+extern (C) void test_stdio_seek() {
+	// per-run private temp directory, same pattern as test_stdio_streams
+	char[64] dirbuf;
+	snprintf_(dirbuf.ptr, dirbuf.length, "/tmp/butterlibc_seek_%d", cast(int)syscall(SYS.getpid));
+	const char* dir = dirbuf.ptr;
+	version (AArch64)
+	{
+		if (syscall(SYS.mkdirat, -100 /*AT_FDCWD*/, cast(long)dir, 448 /*0700*/) < 0)
+			__assert(__FILE__.ptr, "mkdir".ptr, __LINE__);
+	}
+	else
+	{
+		if (syscall(SYS.mkdir, cast(long)dir, 448 /*0700*/) < 0)
+			__assert(__FILE__.ptr, "mkdir".ptr, __LINE__);
+	}
+
+	char[80] pathbuf;
+	snprintf_(pathbuf.ptr, pathbuf.length, "%s/seek.txt", dir);
+	const char* path = pathbuf.ptr;
+
+	// write side: putc buffers without flushing, so ftell must count the
+	// pending buffered bytes even though the fd offset is still 0
+	FILE* wf = fopen(path, "w");
+	if (!wf) __assert(__FILE__.ptr, "fopen seek write".ptr, __LINE__);
+	if (putc('A', wf) != 'A') __assert(__FILE__.ptr, "putc A".ptr, __LINE__);
+	if (putc('B', wf) != 'B') __assert(__FILE__.ptr, "putc B".ptr, __LINE__);
+	if (ftell(wf) != 2) __assert(__FILE__.ptr, "ftell counts pending write buffer".ptr, __LINE__);
+
+	// rewind flushes the pending bytes and seeks back to 0
+	rewind(wf);
+	if (ftell(wf) != 0) __assert(__FILE__.ptr, "ftell after rewind".ptr, __LINE__);
+	if (fclose(wf) != 0) __assert(__FILE__.ptr, "fclose seek write".ptr, __LINE__);
+
+	// read side: the bytes flushed by rewind must be in the file
+	FILE* rf = fopen(path, "r");
+	if (!rf) __assert(__FILE__.ptr, "fopen seek read".ptr, __LINE__);
+	char[8] rbuf;
+	size_t n = fread(rbuf.ptr, 1, 2, rf);
+	if (n != 2 || rbuf[0] != 'A' || rbuf[1] != 'B')
+		__assert(__FILE__.ptr, "read back flushed bytes".ptr, __LINE__);
+	if (ftell(rf) != 2) __assert(__FILE__.ptr, "ftell after reading 2".ptr, __LINE__);
+
+	// fseek SEEK_SET + ftell, then read the same bytes again
+	if (fseek(rf, 0, SEEK_SET) != 0) __assert(__FILE__.ptr, "fseek SEEK_SET".ptr, __LINE__);
+	if (ftell(rf) != 0) __assert(__FILE__.ptr, "ftell after SEEK_SET".ptr, __LINE__);
+	n = fread(rbuf.ptr, 1, 2, rf);
+	if (n != 2 || rbuf[0] != 'A' || rbuf[1] != 'B')
+		__assert(__FILE__.ptr, "re-read after SEEK_SET".ptr, __LINE__);
+
+	// fseek SEEK_END and SEEK_CUR
+	if (fseek(rf, 0, SEEK_END) != 0) __assert(__FILE__.ptr, "fseek SEEK_END".ptr, __LINE__);
+	if (ftell(rf) != 2) __assert(__FILE__.ptr, "ftell at SEEK_END".ptr, __LINE__);
+	if (fseek(rf, -1, SEEK_CUR) != 0) __assert(__FILE__.ptr, "fseek SEEK_CUR -1".ptr, __LINE__);
+	if (ftell(rf) != 1) __assert(__FILE__.ptr, "ftell after SEEK_CUR -1".ptr, __LINE__);
+
+	// invalid whence must fail
+	if (fseek(rf, 0, 99) != -1) __assert(__FILE__.ptr, "fseek bad whence must fail".ptr, __LINE__);
+
+	// ungetc pushback: ftell counts it and fseek SEEK_CUR honors it
+	// (adjusting for the unread buffer) before discarding it
+	rewind(rf);
+	n = fread(rbuf.ptr, 1, 1, rf);
+	if (n != 1 || rbuf[0] != 'A') __assert(__FILE__.ptr, "read A before ungetc".ptr, __LINE__);
+	if (ungetc('A', rf) == EOF) __assert(__FILE__.ptr, "ungetc A".ptr, __LINE__);
+	if (ftell(rf) != 0) __assert(__FILE__.ptr, "ftell counts ungetc pushback".ptr, __LINE__);
+	if (fseek(rf, 0, SEEK_CUR) != 0) __assert(__FILE__.ptr, "fseek SEEK_CUR with pushback".ptr, __LINE__);
+	if (ftell(rf) != 0) __assert(__FILE__.ptr, "ftell after pushback seek".ptr, __LINE__);
+	n = fread(rbuf.ptr, 1, 1, rf);
+	if (n != 1 || rbuf[0] != 'A') __assert(__FILE__.ptr, "re-read after pushback seek".ptr, __LINE__);
+
+	// rewind clears EOF: read to EOF, rewind, position is back at 0
+	n = fread(rbuf.ptr, 1, 8, rf);
+	if (!feof(rf)) __assert(__FILE__.ptr, "feof after reading past end".ptr, __LINE__);
+	rewind(rf);
+	if (feof(rf)) __assert(__FILE__.ptr, "rewind must clear EOF".ptr, __LINE__);
+	if (ftell(rf) != 0) __assert(__FILE__.ptr, "ftell after EOF rewind".ptr, __LINE__);
+
+	if (fclose(rf) != 0) __assert(__FILE__.ptr, "fclose seek read".ptr, __LINE__);
+
+	version (AArch64)
+	{
+		syscall(SYS.unlinkat, -100 /*AT_FDCWD*/, cast(long)path, 0);
+		syscall(SYS.unlinkat, -100, cast(long)dir, 512 /*AT_REMOVEDIR=0x200*/);
+	}
+	else
+	{
+		syscall(SYS.unlink, cast(long)path);
+		syscall(SYS.rmdir, cast(long)dir);
+	}
+	printf("stdio_seek: all checks passed\n");
 }
