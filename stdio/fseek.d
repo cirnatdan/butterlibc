@@ -60,6 +60,7 @@ int fseek(FILE* stream, c_long offset, int whence)
 		(*pwrite)(stream, null, 0);
 		if (*pwpos is null)
 		{
+			// write error: POSIX requires the error indicator set
 			*pflags = *pflags | F_ERR;
 			return -1;
 		}
@@ -71,17 +72,17 @@ int fseek(FILE* stream, c_long offset, int whence)
 	if (*pseek is null)
 	{
 		errno = ESPIPE;
-		*pflags = *pflags | F_ERR;
 		return -1;
 	}
 
 	// __stdio_seek returns the raw lseek result: negative is -errno
-	// (ESPIPE for pipes and other unseekable fds).
+	// (ESPIPE for pipes and other unseekable fds). Like musl and glibc,
+	// a pure seek failure sets errno only — the stream error indicator
+	// is reserved for read/write errors (POSIX fseek).
 	off_t pos = (*pseek)(stream, off, whence);
 	if (pos < 0)
 	{
 		errno = cast(int)(-pos);
-		*pflags = *pflags | F_ERR;
 		return -1;
 	}
 
