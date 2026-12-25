@@ -1,5 +1,6 @@
 import stdio : FILE, SEEK_SET, SEEK_CUR, SEEK_END, EOF;
 import stdio.printf;
+import errno : errno, ENOSPC;
 
 extern(C) @nogc nothrow void __assert(const char* file, const char* expr, uint line);
 
@@ -215,6 +216,34 @@ extern (C) void test_stdio_seek() {
 	if (ftell(rf) != 0) __assert(__FILE__.ptr, "ftell after EOF rewind".ptr, __LINE__);
 
 	if (fclose(rf) != 0) __assert(__FILE__.ptr, "fclose seek read".ptr, __LINE__);
+
+	// append mode: with output pending, ftell bases the position on
+	// SEEK_END because O_APPEND places the buffered bytes at EOF
+	FILE* af = fopen(path, "a");
+	if (!af) __assert(__FILE__.ptr, "fopen append".ptr, __LINE__);
+	if (putc('C', af) != 'C') __assert(__FILE__.ptr, "putc append".ptr, __LINE__);
+	if (ftell(af) != 3) __assert(__FILE__.ptr, "ftell append pending uses SEEK_END".ptr, __LINE__);
+	if (fclose(af) != 0) __assert(__FILE__.ptr, "fclose append".ptr, __LINE__);
+	// the appended byte must have landed at EOF: file is now "ABC"
+	FILE* vf = fopen(path, "r");
+	if (!vf) __assert(__FILE__.ptr, "fopen append verify".ptr, __LINE__);
+	char[4] vbuf;
+	n = fread(vbuf.ptr, 1, 3, vf);
+	if (n != 3 || vbuf[0] != 'A' || vbuf[1] != 'B' || vbuf[2] != 'C')
+		__assert(__FILE__.ptr, "append wrote at EOF".ptr, __LINE__);
+	fclose(vf);
+
+	// fseek flush failure sets errno: /dev/full fails every write with
+	// ENOSPC (skipped when /dev/full is unavailable)
+	FILE* full = fopen("/dev/full", "w");
+	if (full !is null)
+	{
+		if (putc('X', full) != 'X') __assert(__FILE__.ptr, "putc dev-full".ptr, __LINE__);
+		errno = 0;
+		if (fseek(full, 0, SEEK_SET) != -1) __assert(__FILE__.ptr, "fseek dev-full must fail".ptr, __LINE__);
+		if (errno != ENOSPC) __assert(__FILE__.ptr, "fseek dev-full sets errno ENOSPC".ptr, __LINE__);
+		fclose(full);
+	}
 
 	version (AArch64)
 	{

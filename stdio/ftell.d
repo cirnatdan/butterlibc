@@ -25,6 +25,7 @@ c_long ftell(FILE* stream)
 	auto prend = cast(ubyte**)&stream.rend;
 	auto pwpos = cast(ubyte**)&stream.wpos;
 	auto pwbase = cast(ubyte**)&stream.wbase;
+	auto pflags = cast(uint*)&stream.flags;
 	// the seek field is declared without @nogc/nothrow in the FILE struct;
 	// cast it like fclose.d does for the close field
 	auto pseek = cast(off_t function(FILE*, off_t, int) @nogc nothrow*)&stream.seek;
@@ -35,7 +36,11 @@ c_long ftell(FILE* stream)
 		return -1;
 	}
 
-	off_t pos = (*pseek)(stream, 0, SEEK_CUR);
+	// musl: on append-mode streams with pending output, base the position
+	// on SEEK_END — O_APPEND places the pending bytes at end of file,
+	// not at the current offset
+	int whence = (*pflags & F_APP) && *pwpos != *pwbase ? SEEK_END : SEEK_CUR;
+	off_t pos = (*pseek)(stream, 0, whence);
 	if (pos < 0)
 	{
 		// raw lseek result: negative is -errno (ESPIPE for pipes)
