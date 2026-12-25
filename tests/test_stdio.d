@@ -269,6 +269,10 @@ extern (C) void test_stdio_seek() {
 		if (ferror(full)) __assert(__FILE__.ptr, "rewind must clear F_ERR".ptr, __LINE__);
 		fclose(full);
 	}
+	else
+	{
+		printf("stdio_seek: /dev/full unavailable, flush-error test skipped\n");
+	}
 
 	version (AArch64)
 	{
