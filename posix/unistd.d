@@ -39,12 +39,15 @@ enum STDIN_FILENO  = 0;
 enum STDOUT_FILENO = 1;
 enum STDERR_FILENO = 2;
 
-extern(C) __gshared char*   optarg;
-extern(C) __gshared int     optind;
-extern(C) __gshared int     opterr;
-extern(C) __gshared int     optopt;
-extern(C) __gshared int __optpos;
-extern(C) __gshared int __optreset=0;
+// Defined in stdlib/getopt.d (module stdlib.getopt); declared extern here so
+// `import posix.unistd` keeps providing the getopt interface, the way
+// <unistd.h> declares getopt() while the definition lives in the library.
+extern __gshared char*   optarg;
+extern __gshared int     optind;
+extern __gshared int     opterr;
+extern __gshared int     optopt;
+extern __gshared int     __optpos;
+extern __gshared int     __optreset;
 
 alias __optpos optpos;
 
@@ -77,102 +80,13 @@ char*   getlogin() @trusted;
 int     getlogin_r(char*, size_t);
 
 /**
- * from musl
+ * from musl; implemented in stdlib/getopt.d (module stdlib.getopt)
  */
-void __getopt_msg(const char *a, const char *b, const char *c, size_t l)
-{
-    FILE *f = stderr;
-    //musl has a dummy so not going to implement this function atm
-    //b = __lctrans_cur(b);
-    //don't know how to lock yet
-    //FLOCK(f);
-    fputs(a, f)>=0
-    && fwrite(b, strlen(b), 1, f)
-    && fwrite(c, 1, l, f)==l
-    && putc('\n', f);
-    //FUNLOCK(f);
-}
+void __getopt_msg(const char *a, const char *b, const char *c, size_t l);
 /**
- * from musl
+ * from musl; implemented in stdlib/getopt.d (module stdlib.getopt)
  */
-int getopt(int argc, const scope char** argv, scope char* optstring)
-{
-    int i;
-    wchar_t c, d;
-    int k, l;
-    char *optchar;
-
-    if (!optind || __optreset) {
-        __optreset = 0;
-        __optpos = 0;
-        optind = 1;
-    }
-
-    if (optind >= argc || !argv[optind])
-        return -1;
-
-    if (argv[optind][0] != '-') {
-        if (optstring[0] == '-') {
-            optarg = cast(char*)argv[optind++];
-            return 1;
-        }
-        return -1;
-    }
-
-    if (!argv[optind][1])
-        return -1;
-
-    if (argv[optind][1] == '-' && !argv[optind][2]) {
-        optind++;
-        return -1;
-    }
-
-    if (!optpos) optpos++;
-    if ((k = mbtowc(&c, argv[optind]+optpos, MB_LEN_MAX)) < 0) {
-        k = 1;
-        c = 0xfffd; /* replacement char */
-    }
-    optchar = cast(char*)argv[optind]+optpos;
-    optpos += k;
-
-    if (!argv[optind][optpos]) {
-        optind++;
-        optpos = 0;
-    }
-
-    if (optstring[0] == '-' || optstring[0] == '+')
-        optstring++;
-
-    i = 0;
-    d = 0;
-    do {
-        l = mbtowc(&d, optstring+i, MB_LEN_MAX);
-        if (l>0) i+=l; else i++;
-    } while (l && d != c);
-
-    if (d != c || c == ':') {
-        optopt = c;
-        if (optstring[0] != ':' && opterr)
-            __getopt_msg(argv[0], ": unrecognized option: ", optchar, k);
-        return '?';
-    }
-    if (optstring[i] == ':') {
-        optarg = cast(char*)0;
-        if (optstring[i+1] != ':' || optpos) {
-            optarg = cast(char*)argv[optind++] + optpos;
-            optpos = 0;
-        }
-        if (optind > argc) {
-            optopt = c;
-            if (optstring[0] == ':') return ':';
-            if (opterr) __getopt_msg(argv[0],
-                ": option requires an argument: ",
-                optchar, k);
-            return '?';
-        }
-    }
-    return c;
-}
+int getopt(int argc, const scope char** argv, scope char* optstring);
 
 pid_t   getpgrp() @trusted;
 pid_t   getpid() @trusted;
