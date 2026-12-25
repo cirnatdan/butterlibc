@@ -215,6 +215,12 @@ extern (C) void test_stdio_seek() {
 	if (feof(rf)) __assert(__FILE__.ptr, "rewind must clear EOF".ptr, __LINE__);
 	if (ftell(rf) != 0) __assert(__FILE__.ptr, "ftell after EOF rewind".ptr, __LINE__);
 
+	// fseek beyond EOF is allowed; reading there returns 0 and sets EOF
+	if (fseek(rf, 10, SEEK_SET) != 0) __assert(__FILE__.ptr, "fseek beyond EOF".ptr, __LINE__);
+	if (ftell(rf) != 10) __assert(__FILE__.ptr, "ftell beyond EOF".ptr, __LINE__);
+	n = fread(rbuf.ptr, 1, 1, rf);
+	if (n != 0 || !feof(rf)) __assert(__FILE__.ptr, "read beyond EOF must return 0 and set EOF".ptr, __LINE__);
+
 	if (fclose(rf) != 0) __assert(__FILE__.ptr, "fclose seek read".ptr, __LINE__);
 
 	// append mode: with output pending, ftell bases the position on
@@ -233,6 +239,22 @@ extern (C) void test_stdio_seek() {
 		__assert(__FILE__.ptr, "append wrote at EOF".ptr, __LINE__);
 	fclose(vf);
 
+	// update stream ("r+"): read, then a buffered write — ftell must
+	// count the read and write windows independently, and fseek must
+	// flush the pending write before repositioning
+	FILE* uf = fopen(path, "r+");
+	if (!uf) __assert(__FILE__.ptr, "fopen update".ptr, __LINE__);
+	n = fread(rbuf.ptr, 1, 1, uf);
+	if (n != 1 || rbuf[0] != 'A') __assert(__FILE__.ptr, "update read A".ptr, __LINE__);
+	if (putc('Z', uf) != 'Z') __assert(__FILE__.ptr, "update putc Z".ptr, __LINE__);
+	if (ftell(uf) != 2) __assert(__FILE__.ptr, "ftell update counts pending write".ptr, __LINE__);
+	if (fseek(uf, 0, SEEK_SET) != 0) __assert(__FILE__.ptr, "update fseek flushes pending write".ptr, __LINE__);
+	if (ftell(uf) != 0) __assert(__FILE__.ptr, "ftell after update fseek".ptr, __LINE__);
+	n = fread(rbuf.ptr, 1, 2, uf);
+	if (n != 2 || rbuf[0] != 'A' || rbuf[1] != 'Z')
+		__assert(__FILE__.ptr, "update wrote over B".ptr, __LINE__);
+	if (fclose(uf) != 0) __assert(__FILE__.ptr, "fclose update".ptr, __LINE__);
+
 	// fseek flush failure sets errno: /dev/full fails every write with
 	// ENOSPC (skipped when /dev/full is unavailable)
 	FILE* full = fopen("/dev/full", "w");
@@ -242,6 +264,9 @@ extern (C) void test_stdio_seek() {
 		errno = 0;
 		if (fseek(full, 0, SEEK_SET) != -1) __assert(__FILE__.ptr, "fseek dev-full must fail".ptr, __LINE__);
 		if (errno != ENOSPC) __assert(__FILE__.ptr, "fseek dev-full sets errno ENOSPC".ptr, __LINE__);
+		if (!ferror(full)) __assert(__FILE__.ptr, "fseek write failure must set F_ERR".ptr, __LINE__);
+		rewind(full);
+		if (ferror(full)) __assert(__FILE__.ptr, "rewind must clear F_ERR".ptr, __LINE__);
 		fclose(full);
 	}
 
