@@ -158,7 +158,12 @@ else
     ///
     @property int errno(int n) { return setErrno(n); }
 
-    int __erno;
+    // __gshared: D module globals are TLS by default, but the TLS path via
+    // __tls_get_addr does not work for this library's own TLS in the shared
+    // object, so __errno_location must return a stable static address.
+    // Limitation: errno is process-wide, not per-thread (threads are not
+    // supported yet; see tls.d).
+    __gshared int __erno;
     extern (C)
     {
         private int getErrno() { return __erno; }      // for internal use
