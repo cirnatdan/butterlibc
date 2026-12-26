@@ -47,7 +47,11 @@ pure int isupper(int c)
 ///
 pure int isxdigit(int c);
 ///
-pure int toupper(int c);
+pure int toupper(int c)
+{
+	if (cast(uint)c-'a' < 26) return c - 32;
+	return c;
+}
 
 ///
 int tolower(int c)

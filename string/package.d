@@ -11,6 +11,7 @@
  * Source:    $(DRUNTIMESRC core/stdc/_string.d)
  * Standards: ISO/IEC 9899:1999 (E)
  */
+module string;
 
 version (OSX)
     version = Darwin;

@@ -73,6 +73,8 @@ FILE* fopen(scope const char* filename, scope const char* mode)
 		fl |= F_NOWR;
 	else if (!plus && mode[0] != 'r')
 		fl |= F_NORD;
+	if (mode[0] == 'a')
+		fl |= F_APP;
 	auto pflags = cast(uint*)&f.flags;
 	*pflags = fl;
 

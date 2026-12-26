@@ -412,6 +412,7 @@ else version(Linux_Musl)
         F_ERR  = 32,
         F_EOF  = 16,
         F_SVB  = 64,
+        F_APP  = 128,
     }
     union fpos_t
     {
