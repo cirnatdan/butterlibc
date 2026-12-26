@@ -112,7 +112,7 @@ else version (Linux_Musl)
 {
     alias c_long     blksize_t;
     alias c_ulong    nlink_t;
-    alias long       dev_t;
+    alias ulong      dev_t; // musl alltypes.h: unsigned _Int64
     alias long       blkcnt_t;
     alias ulong      ino_t;
     alias long       off_t;
