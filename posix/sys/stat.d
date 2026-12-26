@@ -7,7 +7,6 @@ nothrow:
 @nogc:
 
 import errno : errno;
-import posix.sys.types : dev_t, ino_t, nlink_t, mode_t, uid_t, gid_t, off_t, blksize_t, blkcnt_t;
 import posix.signal : timespec;
 import sys.linux.syscalls : SYS, syscall;
 
@@ -19,10 +18,16 @@ import sys.linux.syscalls : SYS, syscall;
 // stat) because D does not allow a struct and a function to share a name in
 // one module; druntime's core.sys.posix.sys.stat uses the same convention.
 //
+// Only X86_64 and AArch64 are supported: on any other target this module
+// does not compile (stat_t is undefined), so the functions have no
+// fallback path.
+//
 // x86_64: musl arch/x86_64/bits/stat.h, layout-identical to the kernel's
 // arch/x86/include/uapi/asm/stat.h that the stat/fstat/lstat syscalls write.
 version (X86_64)
 {
+	import posix.sys.types : dev_t, ino_t, nlink_t, mode_t, uid_t, gid_t, off_t, blksize_t, blkcnt_t;
+
 	struct stat_t
 	{
 		dev_t     st_dev;      // 0
@@ -48,6 +53,8 @@ version (X86_64)
 }
 else version (AArch64)
 {
+	import posix.sys.types : dev_t, ino_t, mode_t, uid_t, gid_t, off_t, blkcnt_t;
+
 	// aarch64 uses the kernel's asm-generic struct stat
 	// (include/uapi/asm-generic/stat.h), which musl's arch/aarch64/bits/stat.h
 	// mirrors. Unlike x86_64 musl, nlink_t and blksize_t are 32-bit here, so
@@ -91,10 +98,6 @@ int stat(const char* path, stat_t* st)
 		// AT_FDCWD (-100) and flags 0
 		r = syscall(SYS.newfstatat, cast(long)(-100) /*AT_FDCWD*/, cast(long)path, cast(long)st, cast(long)0);
 	}
-	else
-	{
-		r = -1;
-	}
 	if (r < 0)
 	{
 		errno = cast(int)(-r);
@@ -128,10 +131,6 @@ int lstat(const char* path, stat_t* st)
 		// newfstatat with AT_SYMLINK_NOFOLLOW (0x100) does not follow the
 		// final symlink, which is what lstat(2) means
 		r = syscall(SYS.newfstatat, cast(long)(-100) /*AT_FDCWD*/, cast(long)path, cast(long)st, cast(long)0x100 /*AT_SYMLINK_NOFOLLOW*/);
-	}
-	else
-	{
-		r = -1;
 	}
 	if (r < 0)
 	{
