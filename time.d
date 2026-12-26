@@ -130,6 +130,16 @@ else version (Linux_Musl)
 {
     enum clock_t CLOCKS_PER_SEC = 1_000_000;
     clock_t clock();
+
+    ///
+    time_t time(scope time_t* timer)
+    {
+        import sys.linux.syscalls;
+        const long t = syscall(SYS.time);
+        if (timer !is null)
+            *timer = cast(time_t)t;
+        return cast(time_t)t;
+    }
 }
 else version (CRuntime_Bionic)
 {
