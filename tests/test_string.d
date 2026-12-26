@@ -1,9 +1,13 @@
 import stdio.printf;
-import string : strcpy, strlen, strncmp, strcmp, memchr, strspn;
+import string : strcpy, strlen, strncmp, strcmp, memchr, strspn, strcat, strrchr, strstr, strdup;
+import ctype : toupper;
 
 // `assert` is a D keyword, so module exit.assert cannot be imported;
 // declared here like in the other test files
 @nogc extern(C) void __assert(const char* file, const char* expr, uint line);
+
+// strdup returns malloc'd memory; declared here like in test_malloc.d
+@nogc extern(C) void free(void* ptr);
 
 @nogc
 extern (C) void test_strcpy() {
@@ -62,4 +66,52 @@ extern (C) void test_strcmp_memchr_strspn() {
 	if (strspn("", "abc") != 0) __assert(__FILE__.ptr, "strspn empty s1 -> 0".ptr, __LINE__);
 
 	printf("strcmp/memchr/strspn ok (strcmp(abc,abd)=%d)\n", strcmp("abc", "abd"));
+}
+
+@nogc
+extern (C) void test_string_helpers() {
+	// strcat: appends s2 to s1 and returns s1
+	char[32] buf;
+	strcpy(buf.ptr, "foo");
+	char* cat = strcat(buf.ptr, "bar");
+	if (cat != buf.ptr) __assert(__FILE__.ptr, "strcat returns s1".ptr, __LINE__);
+	if (strcmp(buf.ptr, "foobar") != 0) __assert(__FILE__.ptr, "strcat foobar".ptr, __LINE__);
+	if (strlen(buf.ptr) != 6) __assert(__FILE__.ptr, "strcat length".ptr, __LINE__);
+	// strcat onto an empty destination
+	char[8] empty;
+	empty[0] = '\0';
+	strcat(empty.ptr, "x");
+	if (strcmp(empty.ptr, "x") != 0) __assert(__FILE__.ptr, "strcat empty dst".ptr, __LINE__);
+
+	// strrchr: last occurrence, absent char, c==0 finds the terminating NUL
+	const char* s = "hello world";
+	if (strrchr(s, 'l') != s + 9) __assert(__FILE__.ptr, "strrchr last l".ptr, __LINE__);
+	if (strrchr(s, 'h') != s) __assert(__FILE__.ptr, "strrchr first char".ptr, __LINE__);
+	if (strrchr(s, 'z') !is null) __assert(__FILE__.ptr, "strrchr absent".ptr, __LINE__);
+	if (strrchr(s, 0) != s + 11) __assert(__FILE__.ptr, "strrchr NUL".ptr, __LINE__);
+
+	// strstr: found, absent, empty needle matches at the haystack
+	if (strstr(s, "world") != s + 6) __assert(__FILE__.ptr, "strstr world".ptr, __LINE__);
+	if (strstr(s, "lo wo") != s + 3) __assert(__FILE__.ptr, "strstr lo wo".ptr, __LINE__);
+	if (strstr(s, "xyz") !is null) __assert(__FILE__.ptr, "strstr absent".ptr, __LINE__);
+	if (strstr(s, "") != s) __assert(__FILE__.ptr, "strstr empty needle".ptr, __LINE__);
+
+	// strdup: independent mutable copy, original untouched, freeable
+	char* dup = strdup(s);
+	if (dup is null) __assert(__FILE__.ptr, "strdup null".ptr, __LINE__);
+	if (dup == s) __assert(__FILE__.ptr, "strdup must not alias".ptr, __LINE__);
+	if (strcmp(dup, s) != 0) __assert(__FILE__.ptr, "strdup content".ptr, __LINE__);
+	dup[0] = 'J';
+	if (strcmp(dup, "Jello world") != 0) __assert(__FILE__.ptr, "strdup mutable copy".ptr, __LINE__);
+	if (strcmp(s, "hello world") != 0) __assert(__FILE__.ptr, "strdup original unchanged".ptr, __LINE__);
+	free(dup);
+
+	// toupper: lowercase mapped, everything else passes through (incl. EOF)
+	if (toupper('a') != 'A') __assert(__FILE__.ptr, "toupper a".ptr, __LINE__);
+	if (toupper('z') != 'Z') __assert(__FILE__.ptr, "toupper z".ptr, __LINE__);
+	if (toupper('A') != 'A') __assert(__FILE__.ptr, "toupper A".ptr, __LINE__);
+	if (toupper('0') != '0') __assert(__FILE__.ptr, "toupper digit".ptr, __LINE__);
+	if (toupper(-1) != -1) __assert(__FILE__.ptr, "toupper EOF".ptr, __LINE__);
+
+	printf("strcat/strrchr/strstr/strdup/toupper ok\n");
 }

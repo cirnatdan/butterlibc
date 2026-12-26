@@ -5,6 +5,7 @@ extern(C) @nogc nothrow void test_stdio_bounds();
 extern(C) @nogc nothrow void test_strcpy();
 extern(C) @nogc nothrow void test_strncmp();
 extern(C) @nogc nothrow void test_strcmp_memchr_strspn();
+extern(C) @nogc nothrow void test_string_helpers();
 extern(C) @nogc nothrow void test_read();
 extern(C) @nogc nothrow void test_stdio_streams();
 extern(C) @nogc nothrow void test_stdio_seek();
@@ -28,6 +29,7 @@ extern (C) void main() {
 	test_strcpy();
 	test_strncmp();
 	test_strcmp_memchr_strspn();
+	test_string_helpers();
 	test_read();
 	test_stdio_streams();
 	test_stdio_seek();
