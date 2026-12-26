@@ -74,14 +74,7 @@ default: crt0.o
 crt0.o: crt/$(OS)/$(ARCH)/crt0.s
 	${AS} -o crt0.o crt/$(OS)/$(ARCH)/crt0.s
 
-LIB_OBJS = *.o \
-	exit/*.o \
-	posix/*.o posix/sys/*.o \
-	prng/*.o \
-	stdio/*.o \
-	stdlib/*.o \
-	string/*.o \
-	sys/linux/*.o
+LIB_OBJS = crt0.o $$(ls *.d exit/*.d posix/*.d posix/sys/*.d prng/*.d stdio/*.d stdlib/*.d string/*.d sys/linux/*.d | sed 's/\.d$$/.o/')
 
 libbutterc.so: default crt0.o
 	${LD} -o libbutterc.so $(LIB_OBJS) -shared
