@@ -22,12 +22,6 @@ extern(C) @nogc nothrow int ungetc(int c, FILE* stream);
 extern(C) @nogc nothrow long syscall(long number, ...);
 import sys.linux.syscalls : SYS;
 
-// minimal lseek for __stdio_seek (referenced by stdin/stdout/stderr data)
-extern(C) @nogc nothrow long lseek(int fd, long offset, int whence)
-{
-	return syscall(SYS.lseek, fd, offset, whence);
-}
-
 @nogc
 extern (C) void test_stdio_bounds() {
 	// Bounded %s reads: precision must limit output before dereferencing
