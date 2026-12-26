@@ -65,7 +65,7 @@ default: crt0.o
 	rm -f stdlib/perror.o # stale object from before perror.d moved to stdio/
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/package.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) $$(ls stdlib/*.d | grep -v 'stdlib/package\.d') -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/rand.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	rm -f string.o # stale object from before string.d moved to string/package.d
@@ -74,22 +74,15 @@ default: crt0.o
 crt0.o: crt/$(OS)/$(ARCH)/crt0.s
 	${AS} -o crt0.o crt/$(OS)/$(ARCH)/crt0.s
 
+LIB_OBJS = crt0.o $$(ls *.d exit/*.d posix/*.d posix/sys/*.d prng/*.d stdio/*.d stdlib/*.d string/*.d sys/linux/*.d | sed 's/\.d$$/.o/')
+
 libbutterc.so: default crt0.o
-	${LD} -o libbutterc.so \
-	    *.o \
-	    exit/*.o \
-	    posix/*.o posix/sys/*.o \
-	    prng/*.o \
-	    stdio/*.o \
-	    stdlib/*.o \
-	    string/*.o \
-	    sys/linux/*.o \
-	    -shared
+	${LD} -o libbutterc.so $(LIB_OBJS) -shared
 
 test: default crt0.o
 	rm -f tests/*.o
 	$(DMD) -betterC -c -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(LD) -o tests.exe -static crt0.o tls.o stdio/printf.o stdio/fopen.o stdio/fclose.o stdio/fread.o stdio/fgets.o stdio/ferror.o stdio/feof.o stdio/fflush.o stdio/fseek.o stdio/ftell.o stdio/rewind.o stdio/putc.o stdio/fputs.o stdio/__fopen_read.o stdio/__stdio_read.o stdio/__stdio_write.o stdio/__stdio_seek.o stdio/__stdio_close.o stdio/__towrite.o stdio/stdin.o stdio/stdout.o stdio/stderr.o stdio/__stdout_write.o stdio/fwrite.o string/package.o prng/rand.o stdarg.o exit/assert.o exit/exit.o string/memcpy.o string/strcpy.o string/strlen.o string/strncmp.o string/strcat.o string/strrchr.o string/strstr.o string/strdup.o object.o errno.o stdlib/atoi.o stdlib/strtoimax.o stdlib/malloc.o stdlib/abort.o stdio/perror.o stdlib/qsort.o stdlib/wctomb.o stdlib/getenv.o stdlib/getopt.o wchar_.o stdio/fgetwc.o stdio/fputwc.o stdio/__fgetwc_unlocked.o stdio/putc_unlocked.o stdio/getc_unlocked.o stdio/fputc.o stdio/fwide.o stdio/ungetc.o stdio/__toread.o stdio/__uflow.o stdio/__overflow.o posix/locale.o ctype.o string/strerror.o stdio/fprintf.o stdio/vfprintf.o posix/sys/writev.o posix/sys/read.o posix/sys/open.o posix/sys/uio.o posix/sys/ioctl.o sys/linux/syscalls.o tests/*.o #-macosx_version_min 10.7.0
+	$(LD) -o tests.exe -static $(LIB_OBJS) tests/*.o #-macosx_version_min 10.7.0
 	BUTTERLIBC_TEST_ENV=set ./tests.exe
 
 .PHONY: all test clean install uninstall

@@ -19,6 +19,7 @@ extern(C) @nogc nothrow void test_qsort();
 extern(C) @nogc nothrow void test_wctomb();
 extern(C) @nogc nothrow void test_getenv();
 extern(C) @nogc nothrow void test_getopt();
+extern(C) @nogc nothrow void test_stat();
 
 @nogc
 extern (C) void main() {
@@ -43,6 +44,7 @@ extern (C) void main() {
 	test_wctomb();
 	test_getenv();
 	test_getopt();
+	test_stat();
 
 	return;
 }
