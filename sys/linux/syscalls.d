@@ -777,6 +777,7 @@ else version(AArch64)
         // go through newfstatat (see posix/sys/stat.d)
         newfstatat = 79,
         fstat = 80,
+        getcwd = 17,
     }
 
     // AArch64 syscall implementation with proper C linkage
