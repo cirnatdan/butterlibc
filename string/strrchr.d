@@ -5,8 +5,9 @@ extern(C):
 nothrow:
 
 // musl __strrchr: last occurrence of c in s; c==0 matches the terminating
-// NUL, so the scan always includes it. Signature matches the root string.d
-// declaration so direct importers get the same const-correct interface.
+// NUL, so the scan always includes it. Signature matches the declaration
+// in string/package.d so direct importers get the same const-correct
+// interface.
 inout(char)* strrchr(return inout(char)* s, int c) pure
 {
 	inout(char)* r = null;

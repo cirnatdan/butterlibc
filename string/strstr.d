@@ -5,9 +5,9 @@ extern(C):
 nothrow:
 
 // musl strstr (simple variant): first occurrence of the needle s2 in the
-// haystack s1; an empty needle matches at s1. Signature matches the root
-// string.d declaration so direct importers get the same const-correct
-// interface.
+// haystack s1; an empty needle matches at s1. Signature matches the
+// declaration in string/package.d so direct importers get the same
+// const-correct interface.
 inout(char)* strstr(return inout(char)* s1, scope const char* s2) pure
 {
 	if (*s2 == '\0') return s1;
