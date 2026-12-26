@@ -773,6 +773,10 @@ else version(AArch64)
         exit = 93,
         exit_group = 94,
         brk = 214,
+        // asm-generic table: aarch64 has no stat/lstat syscalls; stat/lstat
+        // go through newfstatat (see posix/sys/stat.d)
+        newfstatat = 79,
+        fstat = 80,
     }
 
     // AArch64 syscall implementation with proper C linkage
