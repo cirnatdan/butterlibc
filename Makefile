@@ -65,7 +65,7 @@ default: crt0.o
 	rm -f stdlib/perror.o # stale object from before perror.d moved to stdio/
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/package.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) $$(ls stdlib/*.d | grep -v 'stdlib/package\.d') -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/rand.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	rm -f string.o # stale object from before string.d moved to string/package.d
@@ -74,33 +74,22 @@ default: crt0.o
 crt0.o: crt/$(OS)/$(ARCH)/crt0.s
 	${AS} -o crt0.o crt/$(OS)/$(ARCH)/crt0.s
 
-libbutterc.so: default crt0.o
-	${LD} -o libbutterc.so \
-	    *.o \
-	    exit/*.o \
-	    posix/*.o posix/sys/*.o \
-	    prng/*.o \
-	    stdio/*.o \
-	    stdlib/*.o \
-	    string/*.o \
-	    sys/linux/*.o \
-	    -shared
+LIB_OBJS = *.o \
+	exit/*.o \
+	posix/*.o posix/sys/*.o \
+	prng/*.o \
+	stdio/*.o \
+	stdlib/*.o \
+	string/*.o \
+	sys/linux/*.o
 
-# Link every built object, same globs as the libbutterc.so rule: adding a
-# function only means adding its .d file, never editing this list.
+libbutterc.so: default crt0.o
+	${LD} -o libbutterc.so $(LIB_OBJS) -shared
+
 test: default crt0.o
 	rm -f tests/*.o
 	$(DMD) -betterC -c -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(LD) -o tests.exe -static \
-	    *.o \
-	    exit/*.o \
-	    posix/*.o posix/sys/*.o \
-	    prng/*.o \
-	    stdio/*.o \
-	    stdlib/*.o \
-	    string/*.o \
-	    sys/linux/*.o \
-	    tests/*.o #-macosx_version_min 10.7.0
+	$(LD) -o tests.exe -static $(LIB_OBJS) tests/*.o #-macosx_version_min 10.7.0
 	BUTTERLIBC_TEST_ENV=set ./tests.exe
 
 .PHONY: all test clean install uninstall
