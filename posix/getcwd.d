@@ -35,11 +35,12 @@ import sys.linux.syscalls : SYS, syscall;
 // null with errno set: EINVAL for size zero with a caller-provided buffer
 // (POSIX; the raw syscall returns ERANGE), ERANGE when size is too small,
 // or ENOENT when the kernel result is not an absolute path. A buffer
-// allocated here is freed again on failure, like musl's getcwd. Declared
+// allocated here is freed again on failure so it never leaks. Declared
 // in posix/unistd.d like the other <unistd.h> interfaces.
 //
 // getcwd(null, 0) is not supported: malloc(0) gives a minimal block and
-// the syscall fails with ERANGE, where musl/glibc grow the buffer.
+// the syscall fails with ERANGE, while musl (PATH_MAX stack buffer) and
+// glibc (dynamic growth) succeed.
 char* getcwd(char* buf, size_t size)
 {
 	bool allocated = false;
