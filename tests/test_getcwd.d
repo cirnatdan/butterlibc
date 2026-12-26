@@ -1,5 +1,5 @@
 import stdio.printf;
-import errno : errno, ERANGE;
+import errno : errno, ERANGE, EINVAL;
 import posix.getcwd : getcwd;
 import stdlib : free;
 
@@ -23,6 +23,11 @@ extern (C) void test_getcwd()
 	// size too small: null + ERANGE (even "/" needs 2 bytes with the NUL)
 	if (getcwd(buf.ptr, 1) !is null || errno != ERANGE)
 		__assert(__FILE__.ptr, "getcwd(buf, 1) -> null, errno ERANGE".ptr, __LINE__);
+
+	// size zero with a caller-provided buffer: POSIX EINVAL, checked in
+	// userspace like musl/glibc (the raw syscall returns ERANGE)
+	if (getcwd(buf.ptr, 0) !is null || errno != EINVAL)
+		__assert(__FILE__.ptr, "getcwd(buf, 0) -> null, errno EINVAL".ptr, __LINE__);
 
 	// null buf: buffer is malloc'd, caller frees it
 	char* m = getcwd(null, 4096);
