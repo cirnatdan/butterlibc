@@ -90,7 +90,7 @@ version (LDC)
             if (isFPType || tsize > 16)
             {
                 // Floating-point/SIMD types use VR registers
-                if (ap.__vr_offs < 0 && ap.__vr_offs > - (8 * 16))
+                if (ap.__vr_offs < 0 && ap.__vr_offs >= - (8 * 16))
                 {
                     // Use VR register save area
                     auto reg_ptr = cast(ubyte*)ap.__vr_top + ap.__vr_offs;
@@ -109,7 +109,7 @@ version (LDC)
             else
             {
                 // Integer/GP types use GR registers
-                if (ap.__gr_offs < 0 && ap.__gr_offs > - (8 * 8))
+                if (ap.__gr_offs < 0 && ap.__gr_offs >= - (8 * 8))
                 {
                     // Use GR register save area
                     auto reg_ptr = cast(ubyte*)ap.__gr_top + ap.__gr_offs;
@@ -245,7 +245,9 @@ version (LDC)
             if (__traits(isFloating, T) || T.sizeof > 16)
             {
                 // Floating-point/SIMD types use VR registers
-                if (va.__vr_offs < 0 && va.__vr_offs > -8 * 16)
+                // AAPCS64: __vr_offs starts at -128 (8 VR slots x 16 bytes) and
+                // counts up to 0; -128 is the first valid slot, not a stack fallback
+                if (va.__vr_offs < 0 && va.__vr_offs >= -8 * 16)
                 {
                     // Use VR register save area
                     auto reg_ptr = cast(ubyte*)va.__vr_top + va.__vr_offs;
@@ -265,7 +267,9 @@ version (LDC)
             else
             {
                 // Integer/GP types use GR registers
-                if (va.__gr_offs < 0 && va.__gr_offs > -8 * 8)
+                // AAPCS64: __gr_offs starts at -64 (8 GP slots x 8 bytes) and
+                // counts up to 0; -64 is the first valid slot, not a stack fallback
+                if (va.__gr_offs < 0 && va.__gr_offs >= -8 * 8)
                 {
                     // Use GR register save area
                     auto reg_ptr = cast(ubyte*)va.__gr_top + va.__gr_offs;

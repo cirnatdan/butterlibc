@@ -344,3 +344,83 @@ extern (C) void test_stdio_cabi_printf() {
 
 	printf("stdio_cabi_printf: all checks passed\n");
 }
+
+// scratch buffer for the GP-boundary forwarder below, whose named arguments
+// must all be floating-point (so no GP register is consumed by named args)
+__gshared char[64] g_fmt_buf;
+
+// va_list register-save boundary forwarders. On AArch64 a forwarded va_list
+// starts at __gr_offs == -64 when no named argument used a GP register, and at
+// __vr_offs == -128 when no named argument used a VR register; both are valid
+// first slots that the register-save guards must accept (stdarg.d). These pass
+// on every arch and discriminate the guard fix on AArch64.
+@nogc
+extern(C) int call_cabi_vsprintf_gpboundary(double d, ...)
+{
+	va_list va;
+	va_start(va, d);
+	const int r = vsprintf(g_fmt_buf.ptr, "%d", va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern(C) int call_cabi_vsprintf_vrboundary(char* buf, const char* fmt, ...)
+{
+	va_list va;
+	va_start(va, fmt);
+	const int r = vsprintf(buf, fmt, va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern (C) void test_stdio_fmt_fixes() {
+	char[64] b;
+	const char* s = "abcdef";
+	int r;
+	int i;
+
+	// %hhd sign-extends: D's char is unsigned, the signed branch must use byte
+	r = snprintf(b.ptr, b.length, "%hhd", -1);
+	if (r != 2 || strncmp(b.ptr, "-1", 3) != 0) __assert(__FILE__.ptr, "hhd -1".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%hhd", -128);
+	if (r != 4 || strncmp(b.ptr, "-128", 5) != 0) __assert(__FILE__.ptr, "hhd -128".ptr, __LINE__);
+
+	// integer precision applies with left alignment: "%-8.3d" -> "001     "
+	r = snprintf(b.ptr, b.length, "%-8.3d", 1);
+	if (r != 8 || strncmp(b.ptr, "001     ", 9) != 0) __assert(__FILE__.ptr, "left precision".ptr, __LINE__);
+
+	// padding is not limited to the 32-byte conversion buffer
+	r = snprintf(b.ptr, b.length, "%.40d", 1);
+	if (r != 40) __assert(__FILE__.ptr, "prec40 ret".ptr, __LINE__);
+	for (i = 0; i < 39; i++)
+		if (b[i] != '0') __assert(__FILE__.ptr, "prec40 zeros".ptr, __LINE__);
+	if (b[39] != '1' || b[40] != 0) __assert(__FILE__.ptr, "prec40 digit".ptr, __LINE__);
+
+	// "%040d" pads to width 40 total: sign + 38 zeros + digit
+	r = snprintf(b.ptr, b.length, "%040d", -1);
+	if (r != 40 || b[0] != '-') __assert(__FILE__.ptr, "zeropad40 sign".ptr, __LINE__);
+	for (i = 1; i < 39; i++)
+		if (b[i] != '0') __assert(__FILE__.ptr, "zeropad40 zeros".ptr, __LINE__);
+	if (b[39] != '1' || b[40] != 0) __assert(__FILE__.ptr, "zeropad40 digit".ptr, __LINE__);
+
+	// negative dynamic precision is taken as if the precision were omitted
+	r = snprintf(b.ptr, b.length, "%.*s", -1, s);
+	if (r != 6 || strncmp(b.ptr, "abcdef", 7) != 0) __assert(__FILE__.ptr, "negative precision".ptr, __LINE__);
+
+	// high float precision: pow10 stays in bounds and the full length is kept
+	r = snprintf(b.ptr, b.length, "%.42f", 1.0);
+	if (r != 44 || b[0] != '1' || b[1] != '.') __assert(__FILE__.ptr, "float prec42 head".ptr, __LINE__);
+	for (i = 2; i < 44; i++)
+		if (b[i] != '0') __assert(__FILE__.ptr, "float prec42 zeros".ptr, __LINE__);
+	if (b[44] != 0) __assert(__FILE__.ptr, "float prec42 term".ptr, __LINE__);
+
+	// va_list forwarding across the register-save boundaries (AArch64)
+	r = call_cabi_vsprintf_gpboundary(0.5, 42);
+	if (r != 2 || strncmp(g_fmt_buf.ptr, "42", 3) != 0) __assert(__FILE__.ptr, "va_list GP boundary".ptr, __LINE__);
+	r = call_cabi_vsprintf_vrboundary(b.ptr, "%.1f", 1.5);
+	if (r != 3 || strncmp(b.ptr, "1.5", 4) != 0) __assert(__FILE__.ptr, "va_list VR boundary".ptr, __LINE__);
+
+	printf("stdio_fmt_fixes: all checks passed\n");
+}

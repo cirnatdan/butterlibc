@@ -10,6 +10,7 @@ extern(C) @nogc nothrow void test_read();
 extern(C) @nogc nothrow void test_stdio_streams();
 extern(C) @nogc nothrow void test_stdio_seek();
 extern(C) @nogc nothrow void test_stdio_cabi_printf();
+extern(C) @nogc nothrow void test_stdio_fmt_fixes();
 extern(C) @nogc nothrow void test_errno();
 extern(C) @nogc nothrow void test_strtoimax();
 extern(C) @nogc nothrow void test_malloc();
@@ -38,6 +39,7 @@ extern (C) void main() {
 	test_stdio_streams();
 	test_stdio_seek();
 	test_stdio_cabi_printf();
+	test_stdio_fmt_fixes();
 	test_errno();
 	test_strtoimax();
 	test_malloc();
