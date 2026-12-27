@@ -195,12 +195,17 @@ int closedir(DIR* d)
 // next call), the pointer array grows by doubling, and qsort runs only
 // when compar is non-null. Returns the entry count with *namelist set, or
 // -1 with errno set on failure (opendir/readdir/malloc); on failure every
-// allocation made so far is freed.
+// allocation made so far is freed. Like musl's src/dirent/scandir.c, the
+// caller's errno is saved on entry and restored on success: the loop must
+// zero errno to tell readdir's EOF from an error, but neither the compar
+// callback nor the caller may observe that zero ("cmp() and caller must
+// not observe that errno was set to 0").
 int scandir(const char* dir, dirent*** namelist, dirent_filter_fn filter, dirent_compar_fn compar)
 {
 	DIR* d = opendir(dir);
 	if (d is null)
 		return -1;
+	int entryErrno = errno;
 	dirent** names = null;
 	size_t cnt = 0;
 	size_t cap = 0;
@@ -241,6 +246,7 @@ int scandir(const char* dir, dirent*** namelist, dirent_filter_fn filter, dirent
 		errno = savedErrno;
 		return -1;
 	}
+	errno = entryErrno; // success: restore the caller's errno before qsort
 	if (compar !is null && cnt > 1)
 		qsort(names, cnt, (dirent*).sizeof, cast(_compare_fp_t)compar);
 	*namelist = names;
