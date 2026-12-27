@@ -374,6 +374,23 @@ extern(C) int call_cabi_vsprintf_vrboundary(char* buf, const char* fmt, ...)
 	return r;
 }
 
+// AArch64 stacked-argument forwarder: eight named doubles exhaust the VR
+// registers, so the variadic doubles arrive in 8-byte stack slots and the
+// stack cursor must advance by 8 per double, not by the 16-byte SIMD
+// save-slot size (stdarg.d). Bounded output: a misread garbage double must
+// not overflow the scratch buffer. Passes on every arch, discriminates the
+// stack-advance fix on AArch64.
+@nogc
+extern(C) int call_cabi_vsprintf_stacked(double d0, double d1, double d2, double d3,
+	double d4, double d5, double d6, double d7, ...)
+{
+	va_list va;
+	va_start(va, d7);
+	const int r = vsnprintf(g_fmt_buf.ptr, g_fmt_buf.length, "%.0f %.0f", va);
+	va_end(va);
+	return r;
+}
+
 @nogc
 extern (C) void test_stdio_fmt_fixes() {
 	char[64] b;
@@ -421,6 +438,10 @@ extern (C) void test_stdio_fmt_fixes() {
 	if (r != 2 || strncmp(g_fmt_buf.ptr, "42", 3) != 0) __assert(__FILE__.ptr, "va_list GP boundary".ptr, __LINE__);
 	r = call_cabi_vsprintf_vrboundary(b.ptr, "%.1f", 1.5);
 	if (r != 3 || strncmp(b.ptr, "1.5", 4) != 0) __assert(__FILE__.ptr, "va_list VR boundary".ptr, __LINE__);
+
+	// stacked doubles are read 8 bytes apart, not 16 (AArch64 stack slots)
+	r = call_cabi_vsprintf_stacked(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0);
+	if (r != 4 || strncmp(g_fmt_buf.ptr, "9 10", 5) != 0) __assert(__FILE__.ptr, "stacked doubles".ptr, __LINE__);
 
 	printf("stdio_fmt_fixes: all checks passed\n");
 }

@@ -258,9 +258,14 @@ version (LDC)
                 }
                 else
                 {
-                    // Fall back to stack
-                    void* ptr = va.__stack;
-                    va.__stack = cast(void*)((cast(size_t)ptr + T.sizeof + 15) & ~15);
+                    // Fall back to stack: AAPCS64 places stacked arguments in
+                    // 8-byte slots aligned to the argument's natural alignment
+                    // capped at 16 bytes, and the cursor advances by the size
+                    // rounded up to 8 bytes — NOT by the 16-byte SIMD save-slot
+                    // size, which would skip every other stacked double
+                    const size_t stack_align = T.alignof < 16 ? T.alignof : 16;
+                    void* ptr = cast(void*)((cast(size_t)va.__stack + stack_align - 1) & ~(stack_align - 1));
+                    va.__stack = cast(void*)(cast(size_t)ptr + ((T.sizeof + 7) & ~7));
                     return *cast(T*)ptr;
                 }
             }
@@ -280,9 +285,11 @@ version (LDC)
                 }
                 else
                 {
-                    // Fall back to stack
-                    void* ptr = va.__stack;
-                    va.__stack = cast(void*)((cast(size_t)ptr + T.sizeof + 7) & ~7);
+                    // Fall back to stack: same AAPCS64 stack layout as the FP
+                    // path above (8-byte slots, natural alignment capped at 16)
+                    const size_t stack_align = T.alignof < 16 ? T.alignof : 16;
+                    void* ptr = cast(void*)((cast(size_t)va.__stack + stack_align - 1) & ~(stack_align - 1));
+                    va.__stack = cast(void*)(cast(size_t)ptr + ((T.sizeof + 7) & ~7));
                     return *cast(T*)ptr;
                 }
             }
