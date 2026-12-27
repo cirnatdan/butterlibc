@@ -778,6 +778,11 @@ else version(AArch64)
         newfstatat = 79,
         fstat = 80,
         getcwd = 17,
+        // asm-generic table: aarch64 has no legacy getdents(2); the
+        // getdents64 syscall is __NR_getdents64 = 61
+        // (include/uapi/asm-generic/unistd.h), same struct linux_dirent64
+        // layout as x86_64
+        getdents64 = 61,
     }
 
     // AArch64 syscall implementation with proper C linkage
