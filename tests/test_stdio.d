@@ -1,6 +1,8 @@
 import stdio : FILE, SEEK_SET, SEEK_CUR, SEEK_END, EOF;
 import stdio.printf;
 import errno : errno, ENOSPC;
+import string : strncmp;
+import stdarg;
 
 extern(C) @nogc nothrow void __assert(const char* file, const char* expr, uint line);
 
@@ -279,4 +281,66 @@ extern (C) void test_stdio_seek() {
 		syscall(SYS.rmdir, cast(long)dir);
 	}
 	printf("stdio_seek: all checks passed\n");
+}
+
+// va_list forwarders: a va_list can only be produced inside a variadic
+// function, so these exercise the C-ABI vsnprintf/vsprintf exports
+@nogc
+extern(C) int call_cabi_vsnprintf(char* buf, size_t count, const char* fmt, ...)
+{
+	va_list va;
+	va_start(va, fmt);
+	const int r = vsnprintf(buf, count, fmt, va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern(C) int call_cabi_vsprintf(char* buf, const char* fmt, ...)
+{
+	va_list va;
+	va_start(va, fmt);
+	const int r = vsprintf(buf, fmt, va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern (C) void test_stdio_cabi_printf() {
+	char[32] b;
+	// string literals are dynamic arrays in D, which cannot be passed to
+	// extern(C) varargs — bind them to const char* first (same pattern as
+	// the existing tests)
+	const char* x = "x";
+	const char* k = "k";
+	const char* a = "a";
+	const char* v = "v";
+
+	// C-ABI snprintf truncation: count=5 fits 4 chars + NUL, but the
+	// return value is the would-have-been length (C99 semantics)
+	int r = snprintf(b.ptr, 5, "hello");
+	if (r != 5) __assert(__FILE__.ptr, "cabi snprintf truncation ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "hell", 5) != 0) __assert(__FILE__.ptr, "cabi snprintf truncation buf".ptr, __LINE__);
+
+	// C-ABI sprintf: unbounded write, int + string
+	r = sprintf(b.ptr, "%d-%s", 42, x);
+	if (r != 4) __assert(__FILE__.ptr, "cabi sprintf ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "42-x", 5) != 0) __assert(__FILE__.ptr, "cabi sprintf buf".ptr, __LINE__);
+
+	// C-ABI snprintf with a full-size buffer: string + int
+	r = snprintf(b.ptr, b.length, "%s=%d", k, 7);
+	if (r != 3) __assert(__FILE__.ptr, "cabi snprintf full ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "k=7", 4) != 0) __assert(__FILE__.ptr, "cabi snprintf full buf".ptr, __LINE__);
+
+	// C-ABI vsnprintf via the va_list forwarder
+	r = call_cabi_vsnprintf(b.ptr, b.length, "%d/%s", 1, a);
+	if (r != 3) __assert(__FILE__.ptr, "cabi vsnprintf ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "1/a", 4) != 0) __assert(__FILE__.ptr, "cabi vsnprintf buf".ptr, __LINE__);
+
+	// C-ABI vsprintf via the va_list forwarder
+	r = call_cabi_vsprintf(b.ptr, "%s%d", v, 2);
+	if (r != 2) __assert(__FILE__.ptr, "cabi vsprintf ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "v2", 3) != 0) __assert(__FILE__.ptr, "cabi vsprintf buf".ptr, __LINE__);
+
+	printf("stdio_cabi_printf: all checks passed\n");
 }
