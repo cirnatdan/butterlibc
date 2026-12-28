@@ -264,15 +264,18 @@ static size_t _ntoa_format(out_fct_type out_fct, char* buffer, size_t idx, size_
     sign = ' ';
   }
 
-  // hash prefix in output order: "0x"/"0X"/"0b", or "0" for other bases
+  // hash prefix in output order: "0x"/"0X" for hex, "0b" for binary. Octal's
+  // alternate form is a leading zero, emitted through the padding below
+  // instead of a separate prefix so that it counts toward precision (C99).
   char[2] prefix;
   uint prefix_len = 0U;
   if (flags & FLAGS_HASH) {
-    prefix[prefix_len++] = '0';
     if (base == 16U) {
+      prefix[prefix_len++] = '0';
       prefix[prefix_len++] = (flags & FLAGS_UPPERCASE) ? 'X' : 'x';
     }
     else if (base == 2U) {
+      prefix[prefix_len++] = '0';
       prefix[prefix_len++] = 'b';
     }
   }
@@ -293,26 +296,11 @@ static size_t _ntoa_format(out_fct_type out_fct, char* buffer, size_t idx, size_
     }
   }
 
-  // handle hash: keep the upstream quirk of dropping padding (then the most
-  // significant digits) when the padded length equals width exactly, so the
-  // prefix still fits within width; padding is removed before digits
-  if ((flags & FLAGS_HASH) && !(flags & FLAGS_PRECISION)) {
-    uint total = cast(uint)len + zeros;
-    if (total && ((total == prec) || (total == width))) {
-      if (zeros) {
-        zeros--;
-      } else {
-        len--;
-      }
-      total = cast(uint)len + zeros;
-      if (total && (base == 16U)) {
-        if (zeros) {
-          zeros--;
-        } else {
-          len--;
-        }
-      }
-    }
+  // Octal alternate form: force a leading zero. It is emitted as padding
+  // (which counts toward precision) rather than a separate prefix; width is
+  // a minimum, so significant digits are never discarded to fit a prefix.
+  if ((flags & FLAGS_HASH) && base == 8U && zeros == 0U && (len == 0U || buf[len - 1] != '0')) {
+    zeros = 1U;
   }
 
   const uint total_len = (sign ? 1U : 0U) + prefix_len + cast(uint)len + zeros;
@@ -357,8 +345,9 @@ static size_t _ntoa_long(out_fct_type out_fct, char* buffer, size_t idx, size_t 
   char[PRINTF_NTOA_BUFFER_SIZE] buf;
   size_t len = 0U;
 
-  // no hash for 0 values
-  if (!value) {
+  // no hash prefix for 0 values — except octal, whose alternate form IS the
+  // leading zero itself ("%#.0o" with 0 must still print "0")
+  if (!value && base != 8U) {
     flags &= ~FLAGS_HASH;
   }
 
@@ -382,8 +371,9 @@ static size_t _ntoa_long_long(out_fct_type out_fct, char* buffer, size_t idx, si
   char[PRINTF_NTOA_BUFFER_SIZE] buf;
   size_t len = 0U;
 
-  // no hash for 0 values
-  if (!value) {
+  // no hash prefix for 0 values — except octal, whose alternate form IS the
+  // leading zero itself ("%#.0o" with 0 must still print "0")
+  if (!value && base != 8U) {
     flags &= ~FLAGS_HASH;
   }
 

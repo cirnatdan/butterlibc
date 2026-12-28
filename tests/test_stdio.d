@@ -437,6 +437,19 @@ extern (C) void test_stdio_fmt_fixes() {
 	r = snprintf(b.ptr, b.length, "%05.*d", 3, 42);
 	if (r != 5 || strncmp(b.ptr, "  042", 6) != 0) __assert(__FILE__.ptr, "prec ignores zeropad".ptr, __LINE__);
 
+	// octal alternate form: the leading zero counts toward precision and is
+	// emitted even for zero with zero precision
+	r = snprintf(b.ptr, b.length, "%#-8.3o", 15u);
+	if (r != 8 || strncmp(b.ptr, "017     ", 9) != 0) __assert(__FILE__.ptr, "octal hash precision".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%#.0o", 0u);
+	if (r != 1 || strncmp(b.ptr, "0", 2) != 0) __assert(__FILE__.ptr, "octal hash zero".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%#08o", 15u);
+	if (r != 8 || strncmp(b.ptr, "00000017", 9) != 0) __assert(__FILE__.ptr, "octal hash zeropad".ptr, __LINE__);
+
+	// width is a minimum: significant digits are never discarded to fit a prefix
+	r = snprintf(b.ptr, b.length, "%#2x", 255u);
+	if (r != 4 || strncmp(b.ptr, "0xff", 5) != 0) __assert(__FILE__.ptr, "hash never truncates".ptr, __LINE__);
+
 	// high float precision: pow10 stays in bounds and the full length is kept
 	r = snprintf(b.ptr, b.length, "%.42f", 1.0);
 	if (r != 44 || b[0] != '1' || b[1] != '.') __assert(__FILE__.ptr, "float prec42 head".ptr, __LINE__);
