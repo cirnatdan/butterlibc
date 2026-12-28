@@ -426,6 +426,17 @@ extern (C) void test_stdio_fmt_fixes() {
 	r = snprintf(b.ptr, b.length, "%.*s", -1, s);
 	if (r != 6 || strncmp(b.ptr, "abcdef", 7) != 0) __assert(__FILE__.ptr, "negative precision".ptr, __LINE__);
 
+	// ...and for integers too: value 0 still prints "0", and the '0' flag
+	// survives (it is only ignored when a precision is actually specified)
+	r = snprintf(b.ptr, b.length, "%.*d", -1, 0);
+	if (r != 1 || strncmp(b.ptr, "0", 2) != 0) __assert(__FILE__.ptr, "neg prec int zero".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%.*d", -1, 42);
+	if (r != 2 || strncmp(b.ptr, "42", 3) != 0) __assert(__FILE__.ptr, "neg prec int".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%05.*d", -1, 42);
+	if (r != 5 || strncmp(b.ptr, "00042", 6) != 0) __assert(__FILE__.ptr, "neg prec zeropad".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%05.*d", 3, 42);
+	if (r != 5 || strncmp(b.ptr, "  042", 6) != 0) __assert(__FILE__.ptr, "prec ignores zeropad".ptr, __LINE__);
+
 	// high float precision: pow10 stays in bounds and the full length is kept
 	r = snprintf(b.ptr, b.length, "%.42f", 1.0);
 	if (r != 44 || b[0] != '1' || b[1] != '.') __assert(__FILE__.ptr, "float prec42 head".ptr, __LINE__);
