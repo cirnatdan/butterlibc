@@ -247,54 +247,95 @@ static size_t _out_rev(out_fct_type out_fct, char* buffer, size_t idx, size_t ma
 // internal itoa format
 static size_t _ntoa_format(out_fct_type out_fct, char* buffer, size_t idx, size_t maxlen, char* buf, size_t len, bool negative, uint base, uint prec, uint width, uint flags)
 {
-  // pad leading zeros
-  if (!(flags & FLAGS_LEFT)) {
-    if (width && (flags & FLAGS_ZEROPAD) && (negative || (flags & (FLAGS_PLUS | FLAGS_SPACE)))) {
-      width--;
-    }
-    while ((len < prec) && (len < PRINTF_NTOA_BUFFER_SIZE)) {
-      buf[len++] = '0';
-    }
-    while ((flags & FLAGS_ZEROPAD) && (len < width) && (len < PRINTF_NTOA_BUFFER_SIZE)) {
-      buf[len++] = '0';
-    }
+  // buf holds the converted digits in reverse order (least significant first).
+  // Sign, hash prefix and all padding are emitted directly via out_fct instead
+  // of being stored in buf, so padding is not limited by PRINTF_NTOA_BUFFER_SIZE
+  // and can never truncate the logical output length or drop the sign/prefix.
+
+  // sign character, emitted before the hash prefix
+  char sign = 0;
+  if (negative) {
+    sign = '-';
+  }
+  else if (flags & FLAGS_PLUS) {
+    sign = '+';  // ignore the space if the '+' exists
+  }
+  else if (flags & FLAGS_SPACE) {
+    sign = ' ';
   }
 
-  // handle hash
+  // hash prefix in output order: "0x"/"0X" for hex, "0b" for binary. Octal's
+  // alternate form is a leading zero, emitted through the padding below
+  // instead of a separate prefix so that it counts toward precision (C99).
+  char[2] prefix;
+  uint prefix_len = 0U;
   if (flags & FLAGS_HASH) {
-    if (!(flags & FLAGS_PRECISION) && len && ((len == prec) || (len == width))) {
-      len--;
-      if (len && (base == 16U)) {
-        len--;
-      }
+    if (base == 16U) {
+      prefix[prefix_len++] = '0';
+      prefix[prefix_len++] = (flags & FLAGS_UPPERCASE) ? 'X' : 'x';
     }
-    if ((base == 16U) && !(flags & FLAGS_UPPERCASE) && (len < PRINTF_NTOA_BUFFER_SIZE)) {
-      buf[len++] = 'x';
-    }
-    else if ((base == 16U) && (flags & FLAGS_UPPERCASE) && (len < PRINTF_NTOA_BUFFER_SIZE)) {
-      buf[len++] = 'X';
-    }
-    else if ((base == 2U) && (len < PRINTF_NTOA_BUFFER_SIZE)) {
-      buf[len++] = 'b';
-    }
-    if (len < PRINTF_NTOA_BUFFER_SIZE) {
-      buf[len++] = '0';
+    else if (base == 2U) {
+      prefix[prefix_len++] = '0';
+      prefix[prefix_len++] = 'b';
     }
   }
 
-  if (len < PRINTF_NTOA_BUFFER_SIZE) {
-    if (negative) {
-      buf[len++] = '-';
+  // padding zeros: precision pads the digits out to prec (also when
+  // left-aligned); the '0' flag pads to width and loses to '-' (FLAGS_ZEROPAD
+  // is already cleared when a precision is given for integers)
+  uint zeros = 0U;
+  if (flags & FLAGS_PRECISION) {
+    if (prec > len) {
+      zeros = prec - cast(uint)len;
     }
-    else if (flags & FLAGS_PLUS) {
-      buf[len++] = '+';  // ignore the space if the '+' exists
-    }
-    else if (flags & FLAGS_SPACE) {
-      buf[len++] = ' ';
+  }
+  else if ((flags & FLAGS_ZEROPAD) && !(flags & FLAGS_LEFT)) {
+    const uint total = (sign ? 1U : 0U) + prefix_len + cast(uint)len;
+    if (width > total) {
+      zeros = width - total;
     }
   }
 
-  return _out_rev(out_fct, buffer, idx, maxlen, buf, len, width, flags);
+  // Octal alternate form: force a leading zero. It is emitted as padding
+  // (which counts toward precision) rather than a separate prefix; width is
+  // a minimum, so significant digits are never discarded to fit a prefix.
+  if ((flags & FLAGS_HASH) && base == 8U && zeros == 0U && (len == 0U || buf[len - 1] != '0')) {
+    zeros = 1U;
+  }
+
+  const uint total_len = (sign ? 1U : 0U) + prefix_len + cast(uint)len + zeros;
+  const size_t start_idx = idx;
+
+  // pad spaces up to given width
+  if (!(flags & FLAGS_LEFT) && !(flags & FLAGS_ZEROPAD)) {
+    for (uint i = total_len; i < width; i++) {
+      out_fct(' ', buffer, idx++, maxlen);
+    }
+  }
+
+  if (sign) {
+    out_fct(sign, buffer, idx++, maxlen);
+  }
+  for (uint i = 0U; i < prefix_len; i++) {
+    out_fct(prefix[i], buffer, idx++, maxlen);
+  }
+  for (uint i = 0U; i < zeros; i++) {
+    out_fct('0', buffer, idx++, maxlen);
+  }
+
+  // digits, most significant first
+  while (len) {
+    out_fct(buf[--len], buffer, idx++, maxlen);
+  }
+
+  // append pad spaces up to given width
+  if (flags & FLAGS_LEFT) {
+    while (idx - start_idx < width) {
+      out_fct(' ', buffer, idx++, maxlen);
+    }
+  }
+
+  return idx;
 }
 
 
@@ -304,8 +345,9 @@ static size_t _ntoa_long(out_fct_type out_fct, char* buffer, size_t idx, size_t 
   char[PRINTF_NTOA_BUFFER_SIZE] buf;
   size_t len = 0U;
 
-  // no hash for 0 values
-  if (!value) {
+  // no hash prefix for 0 values — except octal, whose alternate form IS the
+  // leading zero itself ("%#.0o" with 0 must still print "0")
+  if (!value && base != 8U) {
     flags &= ~FLAGS_HASH;
   }
 
@@ -329,8 +371,9 @@ static size_t _ntoa_long_long(out_fct_type out_fct, char* buffer, size_t idx, si
   char[PRINTF_NTOA_BUFFER_SIZE] buf;
   size_t len = 0U;
 
-  // no hash for 0 values
-  if (!value) {
+  // no hash prefix for 0 values — except octal, whose alternate form IS the
+  // leading zero itself ("%#.0o" with 0 must still print "0")
+  if (!value && base != 8U) {
     flags &= ~FLAGS_HASH;
   }
 
@@ -394,10 +437,14 @@ static if (PRINTF_SUPPORT_EXPONENTIAL) {
   if (!(flags & FLAGS_PRECISION)) {
     prec = PRINTF_DEFAULT_FLOAT_PRECISION;
   }
-  // limit precision to 9, cause a prec >= 10 can lead to overflow errors
-  while ((len < PRINTF_FTOA_BUFFER_SIZE) && (prec > 9U)) {
-    buf[len++] = '0';
-    prec--;
+  // only 9 fractional digits are computed through pow10 (the table has 10
+  // entries, indices 0..9); higher precision is emitted as trailing zeros at
+  // output time so it neither indexes pow10 out of bounds nor crowds the
+  // number itself out of the conversion buffer
+  uint extra_zeros = 0U;
+  if (prec > 9U) {
+    extra_zeros = prec - 9U;
+    prec = 9U;
   }
 
   int whole = cast(int)value;
@@ -456,29 +503,59 @@ static if (PRINTF_SUPPORT_EXPONENTIAL) {
     }
   }
 
-  // pad leading zeros
+  // sign and padding are emitted directly via out_fct rather than stored in
+  // buf, so they are not limited by PRINTF_FTOA_BUFFER_SIZE
+  const bool has_sign = negative || (flags & (FLAGS_PLUS | FLAGS_SPACE));
+  uint zeros = 0U;
   if (!(flags & FLAGS_LEFT) && (flags & FLAGS_ZEROPAD)) {
-    if (width && (negative || (flags & (FLAGS_PLUS | FLAGS_SPACE)))) {
-      width--;
+    const uint total = (has_sign ? 1U : 0U) + cast(uint)len + extra_zeros;
+    if (width > total) {
+      zeros = width - total;
     }
-    while ((len < width) && (len < PRINTF_FTOA_BUFFER_SIZE)) {
-      buf[len++] = '0';
+  }
+  const uint total_len = (has_sign ? 1U : 0U) + zeros + cast(uint)len + extra_zeros;
+  const size_t start_idx = idx;
+
+  // pad spaces up to given width
+  if (!(flags & FLAGS_LEFT) && !(flags & FLAGS_ZEROPAD)) {
+    for (uint i = total_len; i < width; i++) {
+      out_fct(' ', buffer, idx++, maxlen);
     }
   }
 
-  if (len < PRINTF_FTOA_BUFFER_SIZE) {
-    if (negative) {
-      buf[len++] = '-';
-    }
-    else if (flags & FLAGS_PLUS) {
-      buf[len++] = '+';  // ignore the space if the '+' exists
-    }
-    else if (flags & FLAGS_SPACE) {
-      buf[len++] = ' ';
+  if (negative) {
+    out_fct('-', buffer, idx++, maxlen);
+  }
+  else if (flags & FLAGS_PLUS) {
+    out_fct('+', buffer, idx++, maxlen);  // ignore the space if the '+' exists
+  }
+  else if (flags & FLAGS_SPACE) {
+    out_fct(' ', buffer, idx++, maxlen);
+  }
+
+  for (uint i = 0U; i < zeros; i++) {
+    out_fct('0', buffer, idx++, maxlen);
+  }
+
+  // buf holds [frac digits reversed]['.'][whole digits reversed]; emitting it
+  // in reverse yields the whole part, decimal point and fractional part
+  while (len) {
+    out_fct(buf[--len], buffer, idx++, maxlen);
+  }
+
+  // precision beyond the 9 computed fractional digits
+  for (uint i = 0U; i < extra_zeros; i++) {
+    out_fct('0', buffer, idx++, maxlen);
+  }
+
+  // append pad spaces up to given width
+  if (flags & FLAGS_LEFT) {
+    while (idx - start_idx < width) {
+      out_fct(' ', buffer, idx++, maxlen);
     }
   }
 
-  return _out_rev(out_fct, buffer, idx, maxlen, cast(char*)buf, len, width, flags);
+  return idx;
 }
 
 
@@ -659,7 +736,13 @@ static int _vsnprintf(out_fct_type out_fct, char* buffer, const size_t maxlen, c
       }
       else if (*format == '*') {
         int prec = va_arg!int(va);
-        precision = prec > 0 ? cast(uint)prec : 0U;
+        if (prec < 0) {
+          // C99: a negative precision argument is taken as if the precision
+          // were omitted (keeps '0' flag handling and full %s output)
+          flags &= ~FLAGS_PRECISION;
+        } else {
+          precision = cast(uint)prec;
+        }
         format++;
       }
     }
@@ -754,7 +837,9 @@ static if (PRINTF_SUPPORT_LONG_LONG) {
           }
           else {
             int v = va_arg!int(va);
-            auto value = (flags & FLAGS_CHAR) ? cast(char)v : (flags & FLAGS_SHORT) ? cast(short)v : v;
+            // D's char is unsigned; byte is the signed 8-bit type, so %hhd
+            // sign-extends correctly (cast(char) would turn -1 into 255)
+            auto value = (flags & FLAGS_CHAR) ? cast(byte)v : (flags & FLAGS_SHORT) ? cast(short)v : v;
             idx = _ntoa_long(out_fct, buffer, idx, maxlen, cast(uint)(value > 0 ? value : 0 - value), value < 0, base, precision, width, flags);
           }
         }

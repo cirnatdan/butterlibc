@@ -79,9 +79,12 @@ LIB_OBJS = crt0.o $$(ls *.d exit/*.d posix/*.d posix/sys/*.d prng/*.d stdio/*.d 
 libbutterc.so: default crt0.o
 	${LD} -o libbutterc.so $(LIB_OBJS) -shared
 
+# -conf= matches the lib build: without it the config's -I<ldc>/import post-switch
+# puts druntime's object.d on the import path, whose __va_list_tag/__va_list aliases
+# conflict with stdarg.d's own under a wildcard import on newer LDC.
 test: default crt0.o
 	rm -f tests/*.o
-	$(DMD) -betterC -c -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -betterC -c -conf= -version=$(VERSION) tests/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(LD) -o tests.exe -static $(LIB_OBJS) tests/*.o #-macosx_version_min 10.7.0
 	BUTTERLIBC_TEST_ENV=set ./tests.exe
 
