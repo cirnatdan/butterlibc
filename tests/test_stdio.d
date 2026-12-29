@@ -1,6 +1,8 @@
 import stdio : FILE, SEEK_SET, SEEK_CUR, SEEK_END, EOF;
 import stdio.printf;
 import errno : errno, ENOSPC;
+import string : strncmp;
+import stdarg;
 
 extern(C) @nogc nothrow void __assert(const char* file, const char* expr, uint line);
 
@@ -279,4 +281,191 @@ extern (C) void test_stdio_seek() {
 		syscall(SYS.rmdir, cast(long)dir);
 	}
 	printf("stdio_seek: all checks passed\n");
+}
+
+// va_list forwarders: a va_list can only be produced inside a variadic
+// function, so these exercise the C-ABI vsnprintf/vsprintf exports
+@nogc
+extern(C) int call_cabi_vsnprintf(char* buf, size_t count, const char* fmt, ...)
+{
+	va_list va;
+	va_start(va, fmt);
+	const int r = vsnprintf(buf, count, fmt, va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern(C) int call_cabi_vsprintf(char* buf, const char* fmt, ...)
+{
+	va_list va;
+	va_start(va, fmt);
+	const int r = vsprintf(buf, fmt, va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern (C) void test_stdio_cabi_printf() {
+	char[32] b;
+	// string literals are dynamic arrays in D, which cannot be passed to
+	// extern(C) varargs — bind them to const char* first (same pattern as
+	// the existing tests)
+	const char* x = "x";
+	const char* k = "k";
+	const char* a = "a";
+	const char* v = "v";
+
+	// C-ABI snprintf truncation: count=5 fits 4 chars + NUL, but the
+	// return value is the would-have-been length (C99 semantics)
+	int r = snprintf(b.ptr, 5, "hello");
+	if (r != 5) __assert(__FILE__.ptr, "cabi snprintf truncation ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "hell", 5) != 0) __assert(__FILE__.ptr, "cabi snprintf truncation buf".ptr, __LINE__);
+
+	// C-ABI sprintf: unbounded write, int + string
+	r = sprintf(b.ptr, "%d-%s", 42, x);
+	if (r != 4) __assert(__FILE__.ptr, "cabi sprintf ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "42-x", 5) != 0) __assert(__FILE__.ptr, "cabi sprintf buf".ptr, __LINE__);
+
+	// C-ABI snprintf with a full-size buffer: string + int
+	r = snprintf(b.ptr, b.length, "%s=%d", k, 7);
+	if (r != 3) __assert(__FILE__.ptr, "cabi snprintf full ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "k=7", 4) != 0) __assert(__FILE__.ptr, "cabi snprintf full buf".ptr, __LINE__);
+
+	// C-ABI vsnprintf via the va_list forwarder
+	r = call_cabi_vsnprintf(b.ptr, b.length, "%d/%s", 1, a);
+	if (r != 3) __assert(__FILE__.ptr, "cabi vsnprintf ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "1/a", 4) != 0) __assert(__FILE__.ptr, "cabi vsnprintf buf".ptr, __LINE__);
+
+	// C-ABI vsprintf via the va_list forwarder
+	r = call_cabi_vsprintf(b.ptr, "%s%d", v, 2);
+	if (r != 2) __assert(__FILE__.ptr, "cabi vsprintf ret".ptr, __LINE__);
+	if (strncmp(b.ptr, "v2", 3) != 0) __assert(__FILE__.ptr, "cabi vsprintf buf".ptr, __LINE__);
+
+	printf("stdio_cabi_printf: all checks passed\n");
+}
+
+// scratch buffer for the GP-boundary forwarder below, whose named arguments
+// must all be floating-point (so no GP register is consumed by named args)
+__gshared char[64] g_fmt_buf;
+
+// va_list register-save boundary forwarders. On AArch64 a forwarded va_list
+// starts at __gr_offs == -64 when no named argument used a GP register, and at
+// __vr_offs == -128 when no named argument used a VR register; both are valid
+// first slots that the register-save guards must accept (stdarg.d). These pass
+// on every arch and discriminate the guard fix on AArch64.
+@nogc
+extern(C) int call_cabi_vsprintf_gpboundary(double d, ...)
+{
+	va_list va;
+	va_start(va, d);
+	const int r = vsprintf(g_fmt_buf.ptr, "%d", va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern(C) int call_cabi_vsprintf_vrboundary(char* buf, const char* fmt, ...)
+{
+	va_list va;
+	va_start(va, fmt);
+	const int r = vsprintf(buf, fmt, va);
+	va_end(va);
+	return r;
+}
+
+// AArch64 stacked-argument forwarder: eight named doubles exhaust the VR
+// registers, so the variadic doubles arrive in 8-byte stack slots and the
+// stack cursor must advance by 8 per double, not by the 16-byte SIMD
+// save-slot size (stdarg.d). Bounded output: a misread garbage double must
+// not overflow the scratch buffer. Passes on every arch, discriminates the
+// stack-advance fix on AArch64.
+@nogc
+extern(C) int call_cabi_vsprintf_stacked(double d0, double d1, double d2, double d3,
+	double d4, double d5, double d6, double d7, ...)
+{
+	va_list va;
+	va_start(va, d7);
+	const int r = vsnprintf(g_fmt_buf.ptr, g_fmt_buf.length, "%.0f %.0f", va);
+	va_end(va);
+	return r;
+}
+
+@nogc
+extern (C) void test_stdio_fmt_fixes() {
+	char[64] b;
+	const char* s = "abcdef";
+	int r;
+	int i;
+
+	// %hhd sign-extends: D's char is unsigned, the signed branch must use byte
+	r = snprintf(b.ptr, b.length, "%hhd", -1);
+	if (r != 2 || strncmp(b.ptr, "-1", 3) != 0) __assert(__FILE__.ptr, "hhd -1".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%hhd", -128);
+	if (r != 4 || strncmp(b.ptr, "-128", 5) != 0) __assert(__FILE__.ptr, "hhd -128".ptr, __LINE__);
+
+	// integer precision applies with left alignment: "%-8.3d" -> "001     "
+	r = snprintf(b.ptr, b.length, "%-8.3d", 1);
+	if (r != 8 || strncmp(b.ptr, "001     ", 9) != 0) __assert(__FILE__.ptr, "left precision".ptr, __LINE__);
+
+	// padding is not limited to the 32-byte conversion buffer
+	r = snprintf(b.ptr, b.length, "%.40d", 1);
+	if (r != 40) __assert(__FILE__.ptr, "prec40 ret".ptr, __LINE__);
+	for (i = 0; i < 39; i++)
+		if (b[i] != '0') __assert(__FILE__.ptr, "prec40 zeros".ptr, __LINE__);
+	if (b[39] != '1' || b[40] != 0) __assert(__FILE__.ptr, "prec40 digit".ptr, __LINE__);
+
+	// "%040d" pads to width 40 total: sign + 38 zeros + digit
+	r = snprintf(b.ptr, b.length, "%040d", -1);
+	if (r != 40 || b[0] != '-') __assert(__FILE__.ptr, "zeropad40 sign".ptr, __LINE__);
+	for (i = 1; i < 39; i++)
+		if (b[i] != '0') __assert(__FILE__.ptr, "zeropad40 zeros".ptr, __LINE__);
+	if (b[39] != '1' || b[40] != 0) __assert(__FILE__.ptr, "zeropad40 digit".ptr, __LINE__);
+
+	// negative dynamic precision is taken as if the precision were omitted
+	r = snprintf(b.ptr, b.length, "%.*s", -1, s);
+	if (r != 6 || strncmp(b.ptr, "abcdef", 7) != 0) __assert(__FILE__.ptr, "negative precision".ptr, __LINE__);
+
+	// ...and for integers too: value 0 still prints "0", and the '0' flag
+	// survives (it is only ignored when a precision is actually specified)
+	r = snprintf(b.ptr, b.length, "%.*d", -1, 0);
+	if (r != 1 || strncmp(b.ptr, "0", 2) != 0) __assert(__FILE__.ptr, "neg prec int zero".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%.*d", -1, 42);
+	if (r != 2 || strncmp(b.ptr, "42", 3) != 0) __assert(__FILE__.ptr, "neg prec int".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%05.*d", -1, 42);
+	if (r != 5 || strncmp(b.ptr, "00042", 6) != 0) __assert(__FILE__.ptr, "neg prec zeropad".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%05.*d", 3, 42);
+	if (r != 5 || strncmp(b.ptr, "  042", 6) != 0) __assert(__FILE__.ptr, "prec ignores zeropad".ptr, __LINE__);
+
+	// octal alternate form: the leading zero counts toward precision and is
+	// emitted even for zero with zero precision
+	r = snprintf(b.ptr, b.length, "%#-8.3o", 15u);
+	if (r != 8 || strncmp(b.ptr, "017     ", 9) != 0) __assert(__FILE__.ptr, "octal hash precision".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%#.0o", 0u);
+	if (r != 1 || strncmp(b.ptr, "0", 2) != 0) __assert(__FILE__.ptr, "octal hash zero".ptr, __LINE__);
+	r = snprintf(b.ptr, b.length, "%#08o", 15u);
+	if (r != 8 || strncmp(b.ptr, "00000017", 9) != 0) __assert(__FILE__.ptr, "octal hash zeropad".ptr, __LINE__);
+
+	// width is a minimum: significant digits are never discarded to fit a prefix
+	r = snprintf(b.ptr, b.length, "%#2x", 255u);
+	if (r != 4 || strncmp(b.ptr, "0xff", 5) != 0) __assert(__FILE__.ptr, "hash never truncates".ptr, __LINE__);
+
+	// high float precision: pow10 stays in bounds and the full length is kept
+	r = snprintf(b.ptr, b.length, "%.42f", 1.0);
+	if (r != 44 || b[0] != '1' || b[1] != '.') __assert(__FILE__.ptr, "float prec42 head".ptr, __LINE__);
+	for (i = 2; i < 44; i++)
+		if (b[i] != '0') __assert(__FILE__.ptr, "float prec42 zeros".ptr, __LINE__);
+	if (b[44] != 0) __assert(__FILE__.ptr, "float prec42 term".ptr, __LINE__);
+
+	// va_list forwarding across the register-save boundaries (AArch64)
+	r = call_cabi_vsprintf_gpboundary(0.5, 42);
+	if (r != 2 || strncmp(g_fmt_buf.ptr, "42", 3) != 0) __assert(__FILE__.ptr, "va_list GP boundary".ptr, __LINE__);
+	r = call_cabi_vsprintf_vrboundary(b.ptr, "%.1f", 1.5);
+	if (r != 3 || strncmp(b.ptr, "1.5", 4) != 0) __assert(__FILE__.ptr, "va_list VR boundary".ptr, __LINE__);
+
+	// stacked doubles are read 8 bytes apart, not 16 (AArch64 stack slots)
+	r = call_cabi_vsprintf_stacked(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0);
+	if (r != 4 || strncmp(g_fmt_buf.ptr, "9 10", 5) != 0) __assert(__FILE__.ptr, "stacked doubles".ptr, __LINE__);
+
+	printf("stdio_fmt_fixes: all checks passed\n");
 }
