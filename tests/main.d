@@ -24,6 +24,7 @@ extern(C) @nogc nothrow void test_getopt();
 extern(C) @nogc nothrow void test_stat();
 extern(C) @nogc nothrow void test_getcwd();
 extern(C) @nogc nothrow void test_dirent();
+extern(C) @nogc nothrow void test_err();
 
 @nogc
 extern (C) void main() {
@@ -53,6 +54,7 @@ extern (C) void main() {
 	test_stat();
 	test_getcwd();
 	test_dirent();
+	test_err();
 
 	return;
 }
