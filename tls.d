@@ -81,6 +81,12 @@ struct tls_index
 /// crt0 loading libbutterc.so leaves this null and getenv() returns null.
 __gshared char** environ;
 
+/// argv[0] from the initial stack (sp[1] when argc > 0), assigned by
+/// __init_tls alongside environ before main runs; null if there is no
+/// initial stack. Read by getprogname() (stdlib/progname.d) to derive the
+/// default program name for the err/warn family (stdlib/err.d).
+__gshared const(char)* __argv0;
+
 /// Static storage for the initial thread's TLS block and TCB.
 private align(16) __gshared ubyte[65536] tls_area; // .bss, so this costs no file size
 
@@ -211,6 +217,9 @@ void __init_tls(const ulong* sp, ulong argc) nothrow @nogc
     // Walk the initial stack: argc, argv..., NULL, envp..., NULL, auxv...
     const(ulong)* p = sp !is null ? sp + 1 + argc + 1 : null;
     environ = cast(char**)p;
+    // argv[0] sits at sp[1] (sp[0] is argc); remember it for getprogname()
+    // (stdlib/progname.d) before main runs.
+    __argv0 = (sp !is null && argc > 0) ? cast(const(char)*)sp[1] : null;
     if (p !is null)
     {
         while (*p != 0)
