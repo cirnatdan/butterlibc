@@ -64,7 +64,7 @@ default: crt0.o
 	rm -f stdlib.o
 	rm -f stdlib/perror.o # stale object from before perror.d moved to stdio/
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) stdlib/package.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
-	$(DMD) -fPIC -betterC -c -version=$(VERSION) $$(ls stdlib/*.d | grep -v 'stdlib/package\.d') -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
+	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) $$(ls stdlib/*.d | grep -v 'stdlib/package\.d') -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -version=$(VERSION) prng/*.d -unittest -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) stdio/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
 	$(DMD) -fPIC -betterC -c -defaultlib= -conf= -version=$(VERSION) sys/linux/*.d -op -debug $(DMD_FLAGS) $(TARGET_TRIPLE)
