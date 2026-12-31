@@ -35,6 +35,13 @@ extern(C) @nogc nothrow private void call_vwarn(const char* fmt, ...)
 	va_end(ap);
 }
 
+// err/errx/verr/verrx terminate the process, so they cannot be called
+// in-process. Their addresses are stored in this emitted global (inline
+// `&f is null` comparisons can be folded away, which would not keep the
+// relocations): all four symbols must resolve at link time.
+private __gshared void*[4] err_fn_refs =
+	[cast(void*)&err, cast(void*)&errx, cast(void*)&verr, cast(void*)&verrx];
+
 @nogc extern (C) void test_err() {
 	// Startup path: tests.exe starts via butterlibc's crt0, so __init_tls
 	// stored argv[0] ("./tests.exe") and getprogname() lazily derives its
@@ -49,15 +56,18 @@ extern(C) @nogc nothrow private void call_vwarn(const char* fmt, ...)
 	setprogname("myprog");
 	if (!streq(getprogname(), "myprog"))
 		__assert(__FILE__.ptr, "setprogname(\"myprog\") -> getprogname() == \"myprog\"".ptr, __LINE__);
+	// BSD stores the basename of the override, not the full path.
+	setprogname("/usr/bin/myprog");
+	if (!streq(getprogname(), "myprog"))
+		__assert(__FILE__.ptr, "setprogname(\"/usr/bin/myprog\") stores basename \"myprog\"".ptr, __LINE__);
 	setprogname(null);
 	if (!streq(getprogname(), "tests.exe"))
 		__assert(__FILE__.ptr, "setprogname(null) restores the argv[0] basename".ptr, __LINE__);
 
-	// err/errx/verr/verrx terminate the process, so they cannot be called
-	// in-process; take their addresses so all eight symbols must resolve
-	// at link time.
-	if (&err is null || &errx is null || &verr is null || &verrx is null)
-		__assert(__FILE__.ptr, "err/errx/verr/verrx link".ptr, __LINE__);
+	// Link check for the four terminating functions (see err_fn_refs).
+	foreach (f; err_fn_refs)
+		if (f is null)
+			__assert(__FILE__.ptr, "err/errx/verr/verrx link".ptr, __LINE__);
 
 	// warn/warnx smoke: the messages go to stderr (not capturable
 	// in-process). errno is set to a known value so warn prints a known
@@ -67,6 +77,10 @@ extern(C) @nogc nothrow private void call_vwarn(const char* fmt, ...)
 	warn("test %d", 42);
 	call_vwarnx("test %d", 42);
 	call_vwarn("test %d", 42);
+	// null fmt: BSD keeps the "<progname>: " prefix (warnx(null) prints
+	// "tests.exe: \n"); smoke only, must not crash or call vfprintf(null).
+	warnx(null);
+	warn(null);
 
 	printf("err ok (progname=\"%s\")\n", getprogname());
 }

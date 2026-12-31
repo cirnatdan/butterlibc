@@ -37,22 +37,23 @@ version (Linux_Musl)
 	// symbol is emitted for it (getopt.d's __getopt_long pattern). Prints
 	// "<progname>: <fmt>" to stderr, plus ": <strerror(errno)>" when
 	// with_errno is set, then "\n". errno is read up front so a clobbering
-	// stdio call cannot change the reported error. A null fmt prints no
-	// message part, matching BSD's warn(NULL).
+	// stdio call cannot change the reported error. The "<progname>: "
+	// prefix is printed unconditionally, like BSD's vwarn/vwarnx, so
+	// warnx(null) prints "<progname>: \n"; a null fmt only skips the message
+	// part (and, for warn, the extra ": " before strerror).
 	private void __vwarn(const char* fmt, va_list ap, bool with_errno) @nogc nothrow
 	{
 		const int e = *__errno_location();
 		fputs(getprogname(), stderr);
+		fputs(": ", stderr);
 		if (fmt !is null)
 		{
-			fputs(": ", stderr);
 			vfprintf(stderr, fmt, ap);
+			if (with_errno)
+				fputs(": ", stderr);
 		}
 		if (with_errno)
-		{
-			fputs(": ", stderr);
 			fputs(strerror(e), stderr);
-		}
 		fputs("\n", stderr);
 	}
 
