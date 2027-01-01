@@ -1,0 +1,23 @@
+#!/bin/sh
+# buttercc - Compiler wrapper for butterlibc
+# Resolve the butterlibc directory from this script's own location so the
+# wrapper works from any checkout, and put -lbutterc after the caller's
+# object files so --as-needed linkers retain the library.
+BUTTERLIBC_DIR=${BUTTERLIBC_DIR:-$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)}
+MUSL_INCLUDE_DIR=${MUSL_INCLUDE_DIR:-/usr/include/x86_64-linux-musl}
+GCC_INCLUDE_DIR=${GCC_INCLUDE_DIR:-/usr/lib/gcc/x86_64-linux-gnu/15/include}
+SHIM_INCLUDE_DIR=${BUTTERLIBC_SHIM_DIR:-/home/dan/.vibe/scratch/musl-shim}
+# -nostdinc: only musl + gcc's own headers + shim; keeps glibc's multiarch
+# headers (e.g. sys/cdefs.h, which musl does not ship) out of the include path.
+# crt0.o provides the executable entry point; omit it for shared libraries
+# so that e.g. `buttercc -shared -Wl,-z,defs foo.o -o libfoo.so` can link.
+CRT0="${BUTTERLIBC_DIR}/crt0.o"
+for arg in "$@"; do
+    case "$arg" in
+        -shared|--shared|-Wl,-shared|-Wl,*-shared*) CRT0="" ;;
+    esac
+done
+exec cc -nostdinc -nostdlib ${CRT0:+"$CRT0"} \
+    -I"${MUSL_INCLUDE_DIR}" -I"${GCC_INCLUDE_DIR}" -I"${SHIM_INCLUDE_DIR}" \
+    "$@" -fno-stack-protector -ffreestanding -fno-builtin \
+    -L"${BUTTERLIBC_DIR}" -lbutterc -Wl,-R"${BUTTERLIBC_DIR}"
