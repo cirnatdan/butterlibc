@@ -1,10 +1,20 @@
 import stdio.printf;
 import string : strcpy, strlen, strncmp, strcmp, memchr, strspn, strcat, strrchr, strstr, strdup;
 import ctype : toupper;
+import config : c_long;
+import errno : errno, ERANGE;
+import limits : LONG_MAX;
 
 // `assert` is a D keyword, so module exit.assert cannot be imported;
 // declared here like in the other test files
 @nogc extern(C) void __assert(const char* file, const char* expr, uint line);
+
+// implemented in string/strcasecmp.d, string/strncat.d, string/strlwr.d, stdlib/strtol.d
+extern(C) @nogc nothrow int strcasecmp(scope const char* s1, scope const char* s2);
+extern(C) @nogc nothrow int strncasecmp(scope const char* s1, scope const char* s2, size_t n);
+extern(C) @nogc nothrow char* strncat(return char* s1, scope const char* s2, size_t n);
+extern(C) @nogc nothrow char* strlwr(return char* s);
+extern(C) @nogc nothrow c_long strtol(scope const char* nptr, char** endptr, int base);
 
 // strdup returns malloc'd memory; declared here like in test_malloc.d
 @nogc extern(C) void free(void* ptr);
@@ -114,4 +124,57 @@ extern (C) void test_string_helpers() {
 	if (toupper(-1) != -1) __assert(__FILE__.ptr, "toupper EOF".ptr, __LINE__);
 
 	printf("strcat/strrchr/strstr/strdup/toupper ok\n");
+}
+
+@nogc
+extern (C) void test_string_misc() {
+	// strcasecmp: case-insensitive comparison via tolower
+	if (strcasecmp("AbC", "aBc") != 0) __assert(__FILE__.ptr, "strcasecmp AbC==aBc".ptr, __LINE__);
+	if (strcasecmp("abc", "abd") >= 0) __assert(__FILE__.ptr, "strcasecmp abc<abd".ptr, __LINE__);
+	if (strcasecmp("abd", "ABC") <= 0) __assert(__FILE__.ptr, "strcasecmp abd>ABC".ptr, __LINE__);
+	if (strcasecmp("", "") != 0) __assert(__FILE__.ptr, "strcasecmp empty".ptr, __LINE__);
+
+	// strncasecmp: at most n chars, case-insensitive
+	if (strncasecmp("AbC", "aBx", 2) != 0) __assert(__FILE__.ptr, "strncasecmp AbC/aBx n=2".ptr, __LINE__);
+	if (strncasecmp("AbC", "aBx", 3) >= 0) __assert(__FILE__.ptr, "strncasecmp AbC<aBx n=3".ptr, __LINE__);
+	if (strncasecmp("abc", "xyz", 0) != 0) __assert(__FILE__.ptr, "strncasecmp n=0".ptr, __LINE__);
+
+	// strncat: appends at most n chars plus a NUL, returns s1
+	char[16] buf;
+	strcpy(buf.ptr, "foo");
+	char* cat = strncat(buf.ptr, "barbaz", 3);
+	if (cat != buf.ptr) __assert(__FILE__.ptr, "strncat returns s1".ptr, __LINE__);
+	if (strcmp(buf.ptr, "foobar") != 0) __assert(__FILE__.ptr, "strncat foobar".ptr, __LINE__);
+	if (strlen(buf.ptr) != 6) __assert(__FILE__.ptr, "strncat length".ptr, __LINE__);
+	// n larger than src: appends the whole src
+	char[16] buf2;
+	strcpy(buf2.ptr, "ab");
+	strncat(buf2.ptr, "cd", 10);
+	if (strcmp(buf2.ptr, "abcd") != 0) __assert(__FILE__.ptr, "strncat n>len".ptr, __LINE__);
+	// n=0 appends nothing but still NUL-terminates
+	char[8] buf3;
+	strcpy(buf3.ptr, "xy");
+	strncat(buf3.ptr, "zz", 0);
+	if (strcmp(buf3.ptr, "xy") != 0) __assert(__FILE__.ptr, "strncat n=0".ptr, __LINE__);
+
+	// strlwr: lowercases in place and returns s
+	char[8] mixed = "HeLLo";
+	char* low = strlwr(mixed.ptr);
+	if (low != mixed.ptr) __assert(__FILE__.ptr, "strlwr returns s".ptr, __LINE__);
+	if (strcmp(mixed.ptr, "hello") != 0) __assert(__FILE__.ptr, "strlwr HeLLo->hello".ptr, __LINE__);
+
+	// strtol: whitespace, sign, endptr
+	char* end;
+	c_long v = strtol(" -42x".ptr, &end, 10);
+	if (v != -42 || *end != 'x') __assert(__FILE__.ptr, "strtol \" -42x\" -> -42, end at x".ptr, __LINE__);
+	// base 0 auto-detects 0x prefix
+	errno = 0;
+	v = strtol("0x1f".ptr, null, 0);
+	if (v != 31 || errno != 0) __assert(__FILE__.ptr, "strtol \"0x1f\" base 0 -> 31".ptr, __LINE__);
+	// overflow clamps to LONG_MAX and sets ERANGE
+	errno = 0;
+	v = strtol("99999999999999999999999".ptr, &end, 10);
+	if (v != LONG_MAX || errno != ERANGE) __assert(__FILE__.ptr, "strtol overflow -> LONG_MAX + ERANGE".ptr, __LINE__);
+
+	printf("strcasecmp/strncasecmp/strncat/strlwr/strtol ok (v=%ld errno=%d)\n", v, errno);
 }
